@@ -2109,8 +2109,8 @@ function zoneOf(T,bd,kind,band){
   const br=bandRectOf(T,bd,band); const top=br?Math.max(br[3],bd.hb):bd.hb;   // tarja no topo da arte (Oferta Relâmpago): os produtos continuam abaixo do cabeçalho
   if(kind==='grid'){ const G=T.grid; const gx=bd.grid?[bd.grid.zone[0],bd.grid.zone[2]]:(G?G.zoneX:[16,bd.W-16]);
     const gt=G?Math.max(4,Math.min(40,G.gapTop)):12, gb=G?Math.max(4,Math.min(60,G.gapBot)):14;
-    let y0=top+gt, y1=bd.foot-Math.max(22,gb); if(bd.grid&&!!bd.band===!!band){ y0=bd.grid.zone[1]; y1=bd.grid.zone[3]; }
-    if(br) y0=Math.max(y0,br[3]+Math.max(8,gt));   // never under the city band
+    let y0=top+(br&&br[3]>=bd.hb?Math.min(gt,12):gt), y1=bd.foot-Math.max(22,gb);   // logo abaixo da tarja de cidade a grade encosta mais (12 px), sem buraco if(bd.grid&&!!bd.band===!!band){ y0=bd.grid.zone[1]; y1=bd.grid.zone[3]; }
+    if(br) y0=Math.max(y0,br[3]+Math.min(12,Math.max(8,gt)));   // never under the city band
     if(!(bd.grid&&bd.grid.gapBot<=0)) y1=Math.min(y1,bd.foot-18);      // a little air before the validity text, unless the PSD grid touches the footer bar
     return [gx[0],y0,gx[1],y1]; }
   return [26,top+(br?30:14),bd.W-26,bd.foot-44];
