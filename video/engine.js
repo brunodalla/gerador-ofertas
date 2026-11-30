@@ -559,7 +559,8 @@ export async function openVideo(src){
   const blob=typeof src==='string'?await (await fetch(src)).blob():src;
   const input=new Input({source:new BlobSource(blob),formats:ALL_FORMATS});
   const track=await input.getPrimaryVideoTrack(); const dur=await track.computeDuration();
-  const sink=new CanvasSink(track,{poolSize:3});
+  // decodificar por software: o decodificador de vídeo da placa (GPU) de alguns PCs com Windows devolve quadros corrompidos (pixels "escorridos")
+  const sink=new CanvasSink(track,{poolSize:3,decoderOptions:{hardwareAcceleration:'prefer-software'}});
   return {input,track,sink,dur};
 }
 export async function loadAssets(base,model,onStep=()=>{}){
@@ -628,10 +629,11 @@ export function resetLayouts(items){ for(const it of items) LCACHE.delete(it); }
 export async function renderMp4({tl,model,A,imgs,datas,audio,onProgress=()=>{},signal}){
   const {w,h,fps}=model;
   if(!(await canEncodeVideo('avc',{width:w,height:h}))) throw new Error('Este navegador não consegue gerar vídeo H.264. Use o Chrome ou o Edge atualizados.');
+  const sw=await canEncodeVideo('avc',{width:w,height:h,bitrate:16e6,hardwareAcceleration:'prefer-software'}).catch(()=>false);
   const aCodec=(await canEncodeAudio('aac',{numberOfChannels:2,sampleRate:SR}))?'aac':'opus';
   const canvas=document.createElement('canvas'); canvas.width=w; canvas.height=h; const ctx=canvas.getContext('2d',{alpha:false}); ctx.imageSmoothingQuality='high';
   const output=new Output({format:new Mp4OutputFormat({fastStart:'in-memory'}),target:new BufferTarget()});
-  const vsrc=new CanvasSource(canvas,{codec:'avc',bitrate:16e6,keyFrameInterval:2,latencyMode:'quality'});
+  const vsrc=new CanvasSource(canvas,{codec:'avc',bitrate:16e6,keyFrameInterval:2,latencyMode:'quality',...(sw?{hardwareAcceleration:'prefer-software'}:{})});
   output.addVideoTrack(vsrc,{frameRate:fps});
   const asrc=new AudioBufferSource({codec:aCodec,bitrate:192e3});
   output.addAudioTrack(asrc);
