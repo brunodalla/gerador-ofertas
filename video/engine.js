@@ -214,7 +214,7 @@ export function wavBlob(buf){
 }
 
 // ---------------- desenho ----------------
-const F={int:'AntonX',desc:'MontR',old:'MontXB',val:'MontR',bk:'MontBk',sb:'MontSB'};
+const F={int:'AntonX',desc:'MontR',old:'MontXB',val:'MontR',bk:'MontBk',sb:'MontSB',bebas:'BebasB'};
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const easeOut=t=>1-Math.pow(1-t,3);
 const easeBack=(t,s=1.7)=>{ t=clamp(t)-1; return t*t*((s+1)*t+s)+1; };
@@ -234,16 +234,16 @@ export function layoutOffer(ctx,it,model){
   // model.detona: posição e tamanho do bloco de preço em cada modelo com este layout (padrão = Detona Preço)
   const D=(model&&model.detona)||{}, e=D.escala||1;
   const top=D.top??600;
-  const L={club,p,unit,e};
-  L.intSize=270*e/capRatio(ctx,F.int,'8'); ctx.font=`${L.intSize}px ${F.int}`; ctx.letterSpacing='0px'; L.intW=ctx.measureText(p.int).width;
-  L.cSize=95*e/capRatio(ctx,F.int,'8'); ctx.font=`${L.cSize}px ${F.int}`; L.cW=ctx.measureText(p.cents).width;
-  L.uSize=75*e/capRatio(ctx,F.int,'U'); ctx.font=`${L.uSize}px ${F.int}`; L.uW=ctx.measureText(unit).width;
+  const L={club,p,unit,e,fi:D.fonteInt?F[D.fonteInt]||D.fonteInt:F.int,fd:D.fonteDesc?F[D.fonteDesc]||D.fonteDesc:F.desc,skew:D.descReto?0:-0.2,trk:D.descTrack??0.05};
+  L.intSize=270*e/capRatio(ctx,L.fi,'8'); ctx.font=`${L.intSize}px ${L.fi}`; ctx.letterSpacing='0px'; L.intW=ctx.measureText(p.int).width;
+  L.cSize=(D.centCap??95)*e/capRatio(ctx,L.fi,'8'); ctx.font=`${L.cSize}px ${L.fi}`; L.cW=ctx.measureText(p.cents).width;
+  L.uSize=(D.undCap??75)*e/capRatio(ctx,L.fi,'U'); ctx.font=`${L.uSize}px ${L.fi}`; L.uW=ctx.measureText(unit).width;
   if(L.uW>L.cW*1.45){ L.uSize*=L.cW*1.45/L.uW; L.uW=L.cW*1.45; }
   L.colW=Math.max(L.cW,L.uW,60*e);
   // descrição
   const desc=(it.tela||it.name||'').toUpperCase().replace(/\s+/g,' ').trim();
   let ds=D.descTam||47, lines; const maxW=D.descW||380;
-  for(;;){ ctx.font=`${ds}px ${F.desc}`; ctx.letterSpacing=(ds*0.05)+'px'; lines=wrap(ctx,desc,maxW); if(lines.length<=(club?4:5)||ds<32) break; ds*=0.92; }
+  for(;;){ ctx.font=`${ds}px ${L.fd}`; ctx.letterSpacing=(ds*L.trk)+'px'; lines=wrap(ctx,desc,maxW); if(lines.length<=(club?4:5)||ds<32) break; ds*=0.92; }
   L.ds=ds; L.lines=lines; L.lineH=ds*1.235; L.descW=Math.max(...lines.map(l=>ctx.measureText(l).width),0);
   L.old=club&&parseMoney(it.price)?precoTela(parseMoney(it.price)):null;
   if(L.old){ ctx.font=`${ds*0.98}px ${F.old}`; ctx.letterSpacing='0px'; L.oldW=ctx.measureText(L.old).width; L.descW=Math.max(L.descW,L.oldW); }
@@ -252,7 +252,10 @@ export function layoutOffer(ctx,it,model){
   L.textBottom=top+L.ds*0.72+10+(L.lines.length-1+(L.old?1:0))*L.lineH+L.ds*0.3;
   L.tagY=Math.max(D.seloTopo??862,Math.round(L.textBottom+18)); L.tagX=D.seloX??598;
   const W=L.intW+L.gap1+L.colW+L.gap2+L.descW;
-  L.x0=Math.max(118,Math.round((D.cx??540)-W/2)); L.top=top;
+  // colX: centro da coluna dos centavos fixo (Destak): o inteiro cresce para a esquerda e a descrição começa sempre no mesmo x
+  if(D.colX!=null){ L.x0=Math.round(D.colX-L.colW/2-L.gap1-L.intW); if(D.descX!=null) L.descX=D.descX; }
+  else L.x0=Math.max(118,Math.round((D.cx??540)-W/2));
+  L.top=top; L.cBase=(D.centBase??100)*e; L.uBase=(D.undBase??190)*e;
   return L;
 }
 // tamanho e posição do produto: cabe numa área de 880x980 em volta do centro (540,1390);
@@ -374,17 +377,17 @@ export function drawOffer(ctx,it,img,L,lt,A,precoLt=null,pulo=null,model=null){
   if(bs!==1){ const gx=x0, gy=L.top+135*e; ctx.translate(gx,gy); ctx.scale(bs,bs); ctx.translate(-gx,-gy); }
   // inteiro + ponto: pop a partir do canto de baixo à esquerda (no Baratão entra "batido", do grande para o lugar)
   const intIn=D.inteiroBatido?slamAt:popAt, iax=D.inteiroBatido?x0+L.intW/2:x0, iay=D.inteiroBatido?intB-135*e:intB;
-  intIn(ctx,lt-T.inteiro,iax,iay,()=>{ ctx.font=`${L.intSize}px ${F.int}`; ctx.letterSpacing='0px'; ctx.fillText(L.p.int,x0,intB); ctx.fillRect(colX-10*e,intB-53*e,55*e,53*e); });
+  intIn(ctx,lt-T.inteiro,iax,iay,()=>{ ctx.font=`${L.intSize}px ${L.fi}`; ctx.letterSpacing='0px'; ctx.fillText(L.p.int,x0,intB); const pt=D.pontoTam; ctx.fillRect(colX+(D.pontoDx??-10)*e,intB-(pt??53)*e,(pt??55)*e,(pt??53)*e); });
   // centavos e unidade: pop a partir de baixo, no centro
-  popAt(ctx,lt-T.centavos,cX,L.top+100*e,()=>{ ctx.font=`${L.cSize}px ${F.int}`; ctx.textAlign='center'; ctx.fillText(L.p.cents,cX,L.top+100*e); });
-  popAt(ctx,lt-T.unidade,cX,L.top+190*e,()=>{ ctx.font=`${L.uSize}px ${F.int}`; ctx.textAlign='center'; ctx.fillText(L.unit,cX,L.top+190*e); });
+  popAt(ctx,lt-T.centavos,cX,L.top+L.cBase,()=>{ ctx.font=`${L.cSize}px ${L.fi}`; ctx.textAlign='center'; ctx.fillText(L.p.cents,cX,L.top+L.cBase); });
+  popAt(ctx,lt-T.unidade,cX,L.top+L.uBase,()=>{ ctx.font=`${L.uSize}px ${L.fi}`; ctx.textAlign='center'; ctx.fillText(L.unit,cX,L.top+L.uBase); });
   ctx.textAlign='left';
   ctx.restore();
   // descrição e preço antigo: pop a partir do centro do bloco
-  { const x=colX+L.colW+L.gap2, cx=x+L.descW/2, cy=(L.top+L.textBottom)/2;
+  { const x=L.descX??(colX+L.colW+L.gap2), cx=x+L.descW/2, cy=(L.top+L.textBottom)/2;
     popAt(ctx,lt-T.descricao,cx,cy,()=>{
-      ctx.font=`${L.ds}px ${F.desc}`; ctx.letterSpacing=(L.ds*0.05)+'px';
-      let y=L.top+L.ds*0.72+10; for(const ln of L.lines){ drawSkewText(ctx,ln,x,y); y+=L.lineH; }
+      ctx.font=`${L.ds}px ${L.fd}`; ctx.letterSpacing=(L.ds*L.trk)+'px';
+      let y=L.top+L.ds*0.72+10; for(const ln of L.lines){ drawSkewText(ctx,ln,x,y,L.skew); y+=L.lineH; }
       if(L.old){ ctx.font=`${L.ds*0.98}px ${F.old}`; ctx.letterSpacing='0px'; drawSkewText(ctx,L.old,x,y+2); }
     }); }
   // "no CLUBE": pop a partir do centro do selo

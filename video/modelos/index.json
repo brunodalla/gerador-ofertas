@@ -23,5 +23,10 @@
     "id": "super-ofertas",
     "nome": "Super Ofertas · Shop Estok",
     "gerador": "^estok_super"
+  },
+  {
+    "id": "semana-preco-baixo-destak",
+    "nome": "Semana do Preço Baixo · Destak",
+    "gerador": "^des_tab"
   }
 ]

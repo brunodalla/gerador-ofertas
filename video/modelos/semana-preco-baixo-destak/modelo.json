@@ -1,0 +1,108 @@
+{
+  "id": "semana-preco-baixo-destak",
+  "nome": "Semana do Preço Baixo · Destak",
+  "cliente": "Destak",
+  "fps": 30,
+  "w": 1080,
+  "h": 1920,
+  "intro": {
+    "src": "intro.mp4",
+    "dur": 6.9167,
+    "audio": "intro.mp3"
+  },
+  "fundo": {
+    "src": "fundo.mp4",
+    "dur": 8.0333
+  },
+  "assina": {
+    "src": "assina.mp4",
+    "dur": 4.5833,
+    "audio": "assina.mp3"
+  },
+  "transicao": {
+    "frames": 24,
+    "fps": 24,
+    "pasta": "tr",
+    "cobre": 12,
+    "audio": "transicao.mp3",
+    "audioDesloc": 0
+  },
+  "trilha": {
+    "src": "trilha.mp3",
+    "todoVideo": true,
+    "inicio": 94.578,
+    "atraso": 0,
+    "bpm": 120,
+    "finalCompasso": 110.578,
+    "para": 113.4,
+    "loopDe": 94.578,
+    "fimArquivo": 116.0,
+    "ganho": 0.2
+  },
+  "voz": {
+    "nome": "Sam",
+    "stability": 0.5,
+    "similarity_boost": 0.6,
+    "style": 0,
+    "speed": 1.0,
+    "nivel": 0.25
+  },
+  "textos": {
+    "intro": "É a Semana do Preço Baixo Destak! Economia de verdade! Vem aproveitar!",
+    "fim": "Semana do Preço Baixo! Só no Destak Supermercados!",
+    "oferta": "{nome}, apenas {preco}{unidade}{clube}!",
+    "falaUnidade": false
+  },
+  "tempos": {
+    "introVoz": 0.4,
+    "ofertaVoz": 0.4,
+    "ofertaMin": 2.8,
+    "ofertaFolga": 0.35,
+    "assinaVoz": 0.5,
+    "fimFolga": 0.3
+  },
+  "tag": null,
+  "validade": {
+    "linha1": "OFERTAS VÁLIDAS PARA {datas} OU ENQUANTO DURAREM OS ESTOQUES",
+    "linha2": "*IMAGENS MERAMENTE ILUSTRATIVAS"
+  },
+  "precoPulo": {
+    "escala": 0.22,
+    "antes": 0.15
+  },
+  "detona": {
+    "top": 832,
+    "escala": 0.855,
+    "colX": 517,
+    "descX": 582,
+    "centCap": 75,
+    "centBase": 75,
+    "undCap": 42,
+    "undBase": 139,
+    "pontoTam": 42,
+    "pontoDx": 9,
+    "descW": 240,
+    "descTam": 48,
+    "produto": {
+      "cx": 540,
+      "topo": 1100,
+      "base": 1700,
+      "maxW": 780,
+      "area": 400000
+    },
+    "logos": [
+      {
+        "img": "logo_destak.png",
+        "x": 329,
+        "y": 1713,
+        "w": 420,
+        "h": 131,
+        "entra": -5
+      }
+    ],
+    "fonteInt": "bebas",
+    "fonteDesc": "bebas",
+    "descReto": true,
+    "descTrack": 0.02
+  }
+}
