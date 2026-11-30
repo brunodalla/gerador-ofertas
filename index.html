@@ -867,7 +867,7 @@ function parseTextOffers(lines,fname){
   const newSec=(label,kind,band)=>{ sec={label,items:[],kind,band:band||(camp&&camp.band)||'',camp}; arts.push(sec); };
   for(let raw of lines){
     const l=raw.replace(/\s+/g,' ').trim();
-    if(!l){ if(sec&&sec.items.length&&sec.auto) sec=null; continue; }
+    if(!l){ if(sec&&sec.items.length&&sec.auto) sec=null; else if(sec&&sec.explicit&&sec.items.length){ (sec.brk=sec.brk||[]); if(sec.brk[sec.brk.length-1]!==sec.items.length) sec.brk.push(sec.items.length); } continue; }
     PRICE_RX.lastIndex=0;
     let hasPrice=PRICE_RX.test(l); PRICE_RX.lastIndex=0;
     // "TABLOIDE 03.08", "ENCARTE 06/10": a title with a date, not a product priced 3,08
@@ -897,14 +897,20 @@ function parseTextOffers(lines,fname){
     if(!sec){ newSec(camp?camp.title:'ARTE',null,''); sec.auto=true; }
     sec.items.push(it);
   }
+  // lista de produtos para VÍDEO no fim do documento ("videos"): não vira arte
+  for(let i=arts.length-1;i>=0;i--) if(arts[i].explicit&&/^V[IÍ]DEOS?\b/i.test(arts[i].label)) arts.splice(i,1);
+  // o cliente já separou as artes com linha em branco dentro de "grid" (ex.: 9 + 9 + 9 + 9 + 3): cada bloco é uma arte, do jeito que veio
+  for(let i=arts.length-1;i>=0;i--){ const a=arts[i]; if(!a.brk) continue; const cut=[0,...a.brk.filter(k=>k<a.items.length),a.items.length]; const bl=[]; for(let k=0;k+1<cut.length;k++) bl.push(a.items.slice(cut[k],cut[k+1]));
+    if(a.items.length>12&&bl.length>1&&bl.every(b=>b.length>=2&&b.length<=12)) arts.splice(i,1,...bl.map((items,k)=>({...a,items,label:a.label+' '+(k+1),own:true,kind:a.kind||'grid'}))); }
   // blocks without explicit kind: <=4 items -> capa, more -> grid
   for(const a of arts){ if(!a.kind||a.items.length>5) a.kind=a.items.length<=4?'capa':'grid'; if(a.camp&&a.camp.validity) a.validity=a.camp.validity; a.tplHint=(a.camp?a.camp.title:'')+' '+(a.label||'')+' '+(fname||'');
     if(a.items.length&&a.items.every(i=>/P[ÃA]O\s+FRANC/i.test(i.name))) a.pao=true;
     if(a.camp&&a.label!==a.camp.title) a.label=(a.camp.title+' · '+a.label).replace(/\s+/g,' '); }
-  return {title:title||fname,cities,validity:validity||parseLooseDates(fname),grids:arts.filter(a=>a.items.length),skipped:[]};
+  return {title:title||fname,cities,validity:validity||(/\d\.\d{1,2}\/\d/.test(title)?parseLooseDates(title):null)||parseLooseDates(fname),grids:arts.filter(a=>a.items.length),skipped:[]};
 }
 function parseLooseDates(s){
   s=(s||'').toUpperCase();
+  let m0=/(?<![\d\/.])(\d{1,2})\.(\d{1,2})\/(\d{1,2})(?![\d\/.])/.exec(s); if(m0&&+m0[3]<=12) return {from:pad2(m0[1])+'/'+pad2(m0[3]),to:pad2(m0[2])+'/'+pad2(m0[3])};   // "tabloide 01.08/12" = de 01/12 a 08/12
   let m=/(\d{1,2})\/(\d{1,2})\s*(?:A|E|-|ATÉ)\s*(\d{1,2})\/(\d{1,2})/.exec(s); if(m) return {from:pad2(m[1])+'/'+pad2(m[2]),to:pad2(m[3])+'/'+pad2(m[4])};
   m=/(\d{1,2})\s*(?:A|E|-)\s*(\d{1,2})\/(\d{1,2})/.exec(s); if(m) return {from:pad2(m[1])+'/'+pad2(m[3]),to:pad2(m[2])+'/'+pad2(m[3])};
   m=/(\d{1,2})\/(\d{1,2})\/(\d{1,2})\/\d{2,4}/.exec(s); if(m) return {from:pad2(m[1])+'/'+pad2(m[3]),to:pad2(m[2])+'/'+pad2(m[3])};
@@ -3425,7 +3431,7 @@ function sigOf(g){
 }
 function itemState(i){ const {cands,conf,multi,missing,...rest}=i; return {...rest,conf,multi,missing}; }
 function jobSnapshot(){ const CR=JOB.created||(JOB.created={}); return {v:4,tpl:TPL&&TPL.id,sheet:S.sheetName,title:S.jobTitle||'',at:Date.now(),created:CR[S.sheetName]||(CR[S.sheetName]=Date.now()),src:S.src||null,ckIgnore:S.ckIgnore||[],cities:$('#in-cities').value,citiesOff:!!($('#in-cities').dataset.manual&&!$('#in-cities').value.trim()),from:$('#in-from').value,to:$('#in-to').value,
-  grids:S.grids.map(g=>({label:g.label,extra:!!g.extra,form:g.form||0,tpl:g.tpl||null,kind:g.kind||null,bd:g.bd||null,nameCase:g.nameCase||null,nameSize:g.nameSize||null,priceSize:g.priceSize||null,ink:g.ink||null,seal:g.seal||null,dayText:g.dayText||null,pins:g.pins||null,stk:g.stk||null,savedAs:g.savedAs||null,savedIn:g.savedIn||null,savedSig:g.savedSig||null,
+  grids:S.grids.map(g=>({label:g.label,extra:!!g.extra,own:!!g.own,form:g.form||0,tpl:g.tpl||null,kind:g.kind||null,bd:g.bd||null,nameCase:g.nameCase||null,nameSize:g.nameSize||null,priceSize:g.priceSize||null,ink:g.ink||null,seal:g.seal||null,dayText:g.dayText||null,pins:g.pins||null,stk:g.stk||null,savedAs:g.savedAs||null,savedIn:g.savedIn||null,savedSig:g.savedSig||null,
     band:g.band||'',bandOwn:!!g.bandOwn,valOwn:!!g.valOwn,title:g.title||'',gvalidity:g.gvalidity||null,bebidas:!!g.bebidas,cities:g.cities||'',validity:g.validity||null,items:g.items.map(itemState)}))}; }
 // ---- trabalhos anteriores: reabrir sem a planilha (tudo fica guardado no navegador) ----
 async function openJobsDialog(){
@@ -3513,7 +3519,7 @@ async function openSavedJob(name,job){
   const T0=window.TPLS[job.tpl]||window.TPLS[(job.grids[0]||{}).tpl]||tplList()[0];
   await setTemplate(T0.id);
   for(const jg of job.grids) if(jg.tpl&&window.TPLS[jg.tpl]) await ensureBases(window.TPLS[jg.tpl]);
-  S.grids=job.grids.map(jg=>({label:jg.label||'',extra:!!jg.extra,form:jg.form||0,tpl:(jg.tpl&&window.TPLS[jg.tpl])?jg.tpl:T0.id,kind:jg.kind||null,bd:jg.bd||null,nameCase:jg.nameCase||undefined,nameSize:jg.nameSize||undefined,priceSize:jg.priceSize||undefined,ink:jg.ink||undefined,seal:jg.seal||null,dayText:jg.dayText||null,pins:jg.pins||{legacy:true},stk:jg.stk||null,
+  S.grids=job.grids.map(jg=>({label:jg.label||'',extra:!!jg.extra,own:!!jg.own,form:jg.form||0,tpl:(jg.tpl&&window.TPLS[jg.tpl])?jg.tpl:T0.id,kind:jg.kind||null,bd:jg.bd||null,nameCase:jg.nameCase||undefined,nameSize:jg.nameSize||undefined,priceSize:jg.priceSize||undefined,ink:jg.ink||undefined,seal:jg.seal||null,dayText:jg.dayText||null,pins:jg.pins||{legacy:true},stk:jg.stk||null,
     savedAs:jg.savedAs||null,savedIn:jg.savedIn||null,savedSig:jg.savedSig||null,band:jg.band||(!jg.bandOwn&&/EXCLUSIV|SOMENTE PARA/i.test(jg.label||'')&&storeOf((jg.label||'').toUpperCase())?'OFERTA VÁLIDA SOMENTE PARA '+storeOf((jg.label||'').toUpperCase()):''),bandOwn:jg.bandOwn!=null?!!jg.bandOwn:!!(jg.band||/EXCLUSIV|SOMENTE PARA/i.test(jg.label||'')),valOwn:jg.valOwn!=null?!!jg.valOwn:!!jg.gvalidity,title:jg.title||jg.label||'',gvalidity:jg.gvalidity||null,bebidas:!!jg.bebidas,cities:jg.cities||job.cities||'',
     validity:jg.validity||{from:job.from||'',to:job.to||''},
     // datas e tarja próprias da arte (ex.: grid de bebidas válido até domingo) voltam junto com o trabalho
@@ -3565,7 +3571,7 @@ function removeItem(gi,it){ it.removed=true; it.prevSlot=it.slot; it.slot=''; bu
 // a menos que outra (ex.: 5 e 7 depois de tirar um produto), passa produtos da maior para a menor (6 e 6)
 // mandar um produto para outra arte (ex.: da arte 4 para a 3)
 function moveItem(gi,it,to){ const a=S.grids[gi], b=S.grids[to]; if(!a||!b||a===b) return;
-  a.items.splice(a.items.indexOf(it),1); it.i=Math.max(-1,...b.items.map(x=>x.i))+1; it.slot=''; it.removed=false; b.items.push(it);
+  a.items.splice(a.items.indexOf(it),1); it.i=Math.max(-1,...b.items.map(x=>x.i))+1; it.slot=''; it.removed=false; b.items.push(it); a.own=b.own=true;
   for(const k of [gi,to]){ reassignGrid(S.grids[k]); buildRows(k); renderSoon(k); } jobChanged(); toast(`${it.name} foi para a arte ${to+1}.`); }
 // artes do mesmo modelo e mesma campanha (mesmo sem ter sido o programa que dividiu): oferece equilibrar
 function campKey(g){ return g.kind==='grid'&&window.TPLS[g.tpl]&&window.TPLS[g.tpl].kind==='replay'?g.tpl+'|'+(g.title||'').replace(/\s*\(\d+\/\d+\)/,''):null; }
@@ -3576,6 +3582,7 @@ function balanceParts(gi,force){
     if(!force){ const gr=S.grids.filter(g=>campKey(g)===k), c=gr.map(g=>g.items.filter(i=>!i.removed).length);
       if(gr.length>1&&Math.max(...c)-Math.min(...c)>=2) toastAction(`As artes desse modelo ficaram com ${c.join(' e ')} produtos.`,'Equilibrar',()=>balanceParts(gi,true)); return; } }
   const grp=S.grids.map((g,i)=>({g,i})).filter(o=>key(o.g)===k); if(grp.length<2) return;
+  if(!force&&grp.some(o=>o.g.own)) return;   // o Bruno já passou produto de uma arte para outra à mão: não redistribui sozinho
   const cnt=g=>g.items.filter(i=>!i.removed).length; const moved=[];
   for(let guard=0;guard<20;guard++){ const hi=grp.reduce((a,b)=>cnt(b.g)>cnt(a.g)?b:a), lo=grp.reduce((a,b)=>cnt(b.g)<cnt(a.g)?b:a);
     if(cnt(hi.g)-cnt(lo.g)<2) break;
