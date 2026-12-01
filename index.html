@@ -2074,7 +2074,8 @@ function drawProductImgs(ctx,imgs,bx,shadow,valign='center',iadj=null,shOpt=null
   // na base. Uma foto com dois "pés" (ex.: pêssego inteiro + metade) ganha uma elipse embaixo de cada um.
   // Ajustes por produto: s (tamanho), w (escala X), h (escala Y), x/y (posição), a (opacidade).
   const SH=shOpt||{}; const sS=SH.s??1, sY=SH.y||0, sA=SH.a??1, sW=(SH.w??1)*sS, sH=(SH.h??1)*sS, sX=SH.x||0;
-  if(sA>0){ const D=sx.getImageData(0,0,sw,shh).data;
+  const SM=SH.m||'elipse';
+  if(sA>0&&SM!=='forma'){ const D=sx.getImageData(0,0,sw,shh).data;
     const blob=(cx,cy,rw,rh,al)=>{ if(rw<1||rh<0.5) return; o.save(); o.translate(cx,cy); o.rotate((SH.r||0)*Math.PI/180); o.scale(1,rh/rw); const g=o.createRadialGradient(0,0,0,0,0,rw);
       [[0,0.9],[0.18,0.74],[0.36,0.46],[0.55,0.22],[0.75,0.07],[1,0]].forEach(([t,v])=>g.addColorStop(t,'rgba(0,0,0,'+Math.min(1,v*al).toFixed(3)+')')); o.fillStyle=g; o.beginPath(); o.arc(0,0,rw,0,7); o.fill(); o.restore(); };
     rects.forEach(R=>{ const x0=Math.max(0,Math.floor((R.x-ox)/K)), x1=Math.min(sw-1,Math.ceil((R.x+R.w-ox)/K)), y0=Math.max(0,Math.floor((R.y-oy)/K)), y1=Math.min(shh-1,Math.ceil((R.y+R.h-oy)/K));
@@ -2096,6 +2097,15 @@ function drawProductImgs(ctx,imgs,bx,shadow,valign='center',iadj=null,shOpt=null
         const fw=cols[b].x-cols[a].x, cw=cols[r].x-cols[l].x, wd=Math.max(cw*1.25,fw*0.7), cx=(cols[l].x+cols[r].x)/2;
         const rw=wd*0.62*sW, rh=Math.max(2.5,wd*0.115)*sH, cy=ymax-cols[lo].rise-rh*0.05+sY/K;
         blob(cx+sX/K,cy,rw,rh,0.9*sA); blob(cx+sX/K,cy-rh*0.1,rw*0.6,rh*0.5,0.55*sA); } }); }
+  // SOMBRA QUE ACOMPANHA O PRODUTO (SH.m 'forma' ou 'ambas'): a própria silhueta, esfumada e deslocada para baixo.
+  // Cenouras deitadas, cachos, pães em diagonal: cada pedaço ganha a sua sombra, na direção dele.
+  // tamanho = quanto esfuma; escala X/Y = esticar/achatar a partir da base; X/Y = deslocamento; rotação; opacidade.
+  if(sA>0&&(SM==='forma'||SM==='ambas')){
+    const by=(Math.max(...rects.map(R=>R.y+R.h))-oy)/K, cxm=((Math.min(...rects.map(R=>R.x))+Math.max(...rects.map(R=>R.x+R.w)))/2-ox)/K;
+    const sh2=document.createElement('canvas'); sh2.width=sw; sh2.height=shh; const q=sh2.getContext('2d');
+    const bl=Math.max(0.5,3.5*sS);
+    q.filter='blur('+bl.toFixed(2)+'px)'; const hh=(Math.max(...rects.map(R=>R.y+R.h))-Math.min(...rects.map(R=>R.y))); q.translate(cxm+(sX/K),by+(16+0.03*hh+sY)/K); q.rotate((SH.r||0)*Math.PI/180); q.scale(SH.w??1,(SH.h??1)); q.translate(-cxm,-by); q.drawImage(sil,0,0);
+    o.save(); o.globalAlpha=Math.min(1,0.8*sA); o.drawImage(sh2,0,0); o.restore(); }
   ctx.save(); ctx.imageSmoothingQuality='high'; ctx.drawImage(out,ox,oy,sw*K,shh*K); ctx.restore();
   ctx.drawImage(c,ox,oy);
   return L;
@@ -2112,7 +2122,8 @@ function zoneOf(T,bd,kind,band){
   const br=bandRectOf(T,bd,band); const top=br?Math.max(br[3],bd.hb):bd.hb;   // tarja no topo da arte (Oferta Relâmpago): os produtos continuam abaixo do cabeçalho
   if(kind==='grid'){ const G=T.grid; const gx=bd.grid?[bd.grid.zone[0],bd.grid.zone[2]]:(G?G.zoneX:[16,bd.W-16]);
     const gt=G?Math.max(4,Math.min(40,G.gapTop)):12, gb=G?Math.max(4,Math.min(60,G.gapBot)):14;
-    let y0=top+(br&&br[3]>=bd.hb?Math.min(gt,12):gt), y1=bd.foot-Math.max(22,gb);   // logo abaixo da tarja de cidade a grade encosta mais (12 px), sem buraco if(bd.grid&&!!bd.band===!!band){ y0=bd.grid.zone[1]; y1=bd.grid.zone[3]; }
+    let y0=top+(br&&br[3]>=bd.hb?Math.min(gt,12):gt), y1=bd.foot-Math.max(22,gb); if(bd.grid&&!!bd.band===!!band){ y0=bd.grid.zone[1]; y1=bd.grid.zone[3]; }
+    if(br&&br[3]>=bd.hb) y0=Math.min(y0,br[3]+12);   // logo abaixo da tarja de cidade a grade encosta (12 px), sem buraco
     if(br) y0=Math.max(y0,br[3]+Math.min(12,Math.max(8,gt)));   // never under the city band
     if(!(bd.grid&&bd.grid.gapBot<=0)) y1=Math.min(y1,bd.foot-18);      // a little air before the validity text, unless the PSD grid touches the footer bar
     return [gx[0],y0,gx[1],y1]; }
@@ -4352,7 +4363,9 @@ function shadowAdjUI(gi,it){
   const fmt=()=>{ const b=it.sh||{}; return (b.a??1)<=0?'sem sombra':''; };
   const lab=el('span',{class:'adjv'},fmt());
   const rng=(k,min,max,step,val,t)=>fine(min,max,step,val,v=>set(k,v),t,/^(ps|ls|ns|s|a)$/.test(k));
-  return el('div',{class:'adj'},el('b',{},'Sombra:'),' tamanho ',rng('s',0.2,3,0.02,a.s??1,'Tamanho geral da sombra'),' escala X ',fine(0.2,3,0.02,a.w??1,v=>set('w',v),'Esticar/encolher a sombra para os lados',true),' escala Y ',fine(0.2,4,0.02,a.h??1,v=>set('h',v),'Achatar/engrossar a sombra',true),' X ',rng('x',-300,300,1,a.x||0,'Sombra para a esquerda/direita'),' Y ',rng('y',-200,200,1,a.y||0,'Subir/descer a sombra'),' rotação ',rng('r',-90,90,1,a.r||0,'Girar a sombra (graus)'),' opacidade ',rng('a',0,2,0.05,a.a??1,'Opacidade da sombra (0 = sem sombra)'),lab,
+  const tipo=el('select',{title:'Tipo de sombra',onchange:e=>{ set('m',e.target.value); }},
+    ...[['elipse','embaixo (elipse)'],['forma','acompanha o produto'],['ambas','as duas']].map(([v,t])=>{ const o=el('option',{value:v},t); if((a.m||'elipse')===v) o.selected=true; return o; }));
+  return el('div',{class:'adj'},el('b',{},'Sombra:'),' ',tipo,' tamanho ',rng('s',0.2,3,0.02,a.s??1,'Tamanho geral da sombra'),' escala X ',fine(0.2,3,0.02,a.w??1,v=>set('w',v),'Esticar/encolher a sombra para os lados',true),' escala Y ',fine(0.2,4,0.02,a.h??1,v=>set('h',v),'Achatar/engrossar a sombra',true),' X ',rng('x',-300,300,1,a.x||0,'Sombra para a esquerda/direita'),' Y ',rng('y',-200,200,1,a.y||0,'Subir/descer a sombra'),' rotação ',rng('r',-90,90,1,a.r||0,'Girar a sombra (graus)'),' opacidade ',rng('a',0,2,0.05,a.a??1,'Opacidade da sombra (0 = sem sombra)'),lab,
     el('button',{class:'lnk',onclick:()=>{ it.sh=null; remember(it,{sh:null}); buildRows(gi); renderSoon(gi); }},'↺'));
 }
 // destaques: caixinhas no estilo do limite. Sugestões vêm das observações da planilha/texto e do que está entre parênteses no nome
