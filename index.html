@@ -1150,14 +1150,19 @@ function iguClubColor(cell){ return cell&&/^#[0-9a-f]{6}$/i.test(cell)&&colDist(
 // black pill: name + normal price (h = visible height; the stacked version is partly covered by the club box)
 function iguPill(ctx,A,it,ox,oy,s,dark,nz,h=154){
   const S=v=>v*s; const pill=dark?'#efefef':'#0b0b0b', txt=dark?'#000':'#fff';
-  rrect(ctx,ox,oy,S(258),S(h),S(16),pill);
-  ctx.drawImage(A.igu_icon,ox+S(90),oy-S(74),S(75),S(81));
   const fs=17*Math.min(1.35,nz);
-  const lines=wrapLines(ctx,it.name,F_MSB,S(fs),-30,S(226)); const n=Math.min(lines.length,3);
+  // descrição comprida demais para 3 linhas (mesmo na letra mínima): a caixa cresce para cima, o preço fica no lugar
+  let fz=S(fs), ls=wrapLines(ctx,it.name,F_MSB,fz,-30,S(226));
+  while(ls.length>3&&fz>Math.max(S(12),15)){ fz*=0.95; ls=wrapLines(ctx,it.name,F_MSB,fz,-30,S(226)); }
+  const extra=ls.length>3?(ls.length-3)*fz*1.2:0, oy0=oy-extra;
+  rrect(ctx,ox,oy0,S(258),S(h)+extra,S(16),pill);
+  ctx.drawImage(A.igu_icon,ox+S(90),oy0-S(74),S(75),S(81));
+  const n=Math.min(ls.length,3);
   const top=n<=1?30:n===2?19:11;
-  drawParagraph(ctx,it.name,{x:ox+S(16),top:oy+S(top),width:S(226),font:F_MSB,size:S(fs),track:-30,align:'center',maxLines:3,minSize:S(12),color:txt});
+  drawParagraph(ctx,it.name,{x:ox+S(16),top:oy0+S(top),width:S(226),font:F_MSB,size:extra?fz:S(fs),track:-30,align:'center',maxLines:Math.max(3,ls.length),minSize:S(12),color:txt});
   const p=fmtPrice(it.price||0);
   drawRuns(ctx,[{text:'R$ ',font:F_MBK,size:S(21.37),track:-30},{text:p.int+'.'+p.cents,font:F_MBK,size:S(45.87),track:-30},{text:' ',font:F_MBK,size:S(45.87),track:-90},{text:it.punit||it.unit,font:F_MBK,size:S(21.37),track:-30}],ox+S(133),oy+S(n>=3?117:114.5),'center',txt);
+  return extra;
 }
 // club box: logo + club price (260x183)
 function iguClubBox(ctx,A,it,bx,by,s,cell){
@@ -1167,16 +1172,16 @@ function iguClubBox(ctx,A,it,bx,by,s,cell){
   iguClubPrice(ctx,it.club,it.cunit||it.unit,bx,by,s);
 }
 function drawIguStack(ctx,A,it,ox,oy,s,dark,cell,nz=1){
-  iguPill(ctx,A,it,ox,oy,s,dark,nz,154);
+  const ex=iguPill(ctx,A,it,ox,oy,s,dark,nz,154)||0;
   iguClubBox(ctx,A,it,ox-s*3,oy+s*121,s,cell);
-  return {x:ox-s*3,y:oy-s*74,w:s*263,h:s*378};
+  return {x:ox-s*3,y:oy-s*74-ex,w:s*263,h:s*378+ex};
 }
 // split version (like Shop Estok): black pill and club box side by side. origin = top-left of the group (icon included)
 const IGU_SPLIT={W:526,H:232.5};
 function drawIguSplit(ctx,A,it,gx,gy,s,dark,cell,nz=1){
-  iguPill(ctx,A,it,gx,gy+s*74,s,dark,nz,134);
+  const ex=iguPill(ctx,A,it,gx,gy+s*74,s,dark,nz,134)||0;
   iguClubBox(ctx,A,it,gx+s*266,gy+s*49.5,s,cell);
-  return {x:gx,y:gy,w:s*IGU_SPLIT.W,h:s*IGU_SPLIT.H};
+  return {x:gx,y:gy-ex,w:s*IGU_SPLIT.W,h:s*IGU_SPLIT.H+ex};
 }
 // ---------- destaques: caixinhas no estilo do limite ("SEM DORSAL", "550ML", "CASCO RETORNÁVEL", "NESTA EMBALAGEM A UNIDADE SAI POR 2,89") ----------
 const HLT_SKIP=/VERIFI|CONFER|\bCD\b|LISTA|\bOBS\b|MANTER|\bFOTO|IMAGEM|\bARTE\b|PLANILHA|TROCAR|DAR DESTAQUE|PRODUTO EM DESTAQUE|^\s*DESTAQUE\.?\s*$|\bGRID|LIMITE|PRE[CÇ]O DO KG/i;
