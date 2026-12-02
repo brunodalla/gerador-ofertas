@@ -28,5 +28,10 @@
     "id": "semana-preco-baixo-destak",
     "nome": "Semana do Preço Baixo · Destak",
     "gerador": "^des_tab"
+  },
+  {
+    "id": "sabado-b-bigolin",
+    "nome": "Sábado B · Bigolin",
+    "gerador": "^big_sabado"
   }
 ]
