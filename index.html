@@ -3494,6 +3494,7 @@ async function openJobsDialog(){
         el('div',{class:'st'},`${(!NAV.tpl||q.value.trim())?where+' · ':''}${j.grids.length} arte(s) · ${n} produtos${j.from?` · validade ${j.from}${j.to&&j.to!==j.from?' a '+j.to:''}`:''}`),
         files.length?el('div',{class:'st'},'Salvas como: '+files.join(', ')):null),
       el('button',{class:'btn',onclick:rename},'Renomear'),
+      el('button',{class:'btn',title:'Fazer uma cópia deste trabalho (mesmas ofertas) para mudar o layout ou detalhes sem mexer no original',onclick:()=>copyJob(sheet,j,title)},'Fazer uma cópia'),
       el('button',{class:'btn pri',onclick:async()=>{ $('#jobs').close(); try{ await openSavedJob(k.slice(4),j); }catch(e){ console.error(e); toast('Não consegui abrir: '+e.message,'err'); } }},'Abrir'),
       el('button',{class:'lnk rm',title:'Tirar da lista (as artes já salvas não são apagadas)',onclick:async()=>{ await IDB.del(k); if(JOBS.dir){ try{ await JOBS.dir.removeEntry(jobFile(k.slice(4))); }catch(e){} } J.splice(J.indexOf(o),1); draw(); }},'✕'));
     return row; };
@@ -3531,6 +3532,20 @@ async function openJobsDialog(){
     let mo=''; for(const o of inT){ const m=new Date(made(o.j)).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}); if(m!==mo){ mo=m; list.append(el('div',{class:'jmonth'},m)); } list.append(rowOf(o)); }
   }
   draw();
+}
+// "Fazer uma cópia" em Trabalhos anteriores: mesmas artes, produtos, fotos e ajustes, num trabalho novo.
+// A cópia não herda os arquivos salvos (savedAs/savedIn): ao salvar, vira arquivo novo e o original fica intacto.
+async function copyJob(sheet,j,title){
+  const keys=new Set((await IDB.keys('job:')).map(k=>k.slice(4)));
+  if(JOBS.dir){ try{ for(const [k,x] of await jobsFromDir()) keys.add(x.sheet||k); }catch(e){} }
+  let name=sheet+' (cópia)', n=2; while(keys.has(name)) name=sheet+` (cópia ${n++})`;
+  const c=JSON.parse(JSON.stringify(j)); const now=Date.now();
+  c.sheet=name; c.title=(n>2?`CÓPIA ${n-1} - `:'CÓPIA - ')+(title||sheet.replace(/\.(xlsx|xls|csv|docx|txt)$/i,''));   // "CÓPIA" na frente: o nome comprido é cortado no fim na lista c.created=now; c.at=now;
+  for(const g of c.grids||[]){ g.savedAs=null; g.savedIn=null; g.savedSig=null; }
+  await IDB.set('job:'+name,c); if(JOBS.dir){ try{ await writeJson(JOBS.dir,jobFile(name),c); }catch(e){ console.warn(e); } }
+  $('#jobs').close();
+  try{ await openSavedJob(name,c); toast(`Cópia criada: "${c.title}". Pode trocar o modelo e os detalhes; o trabalho original continua como estava.`); }
+  catch(e){ console.error(e); toast('Fiz a cópia mas não consegui abrir: '+e.message,'err'); }
 }
 async function openSavedJob(name,job){
   (JOB.created||(JOB.created={}))[name]=job.created||job.at||Date.now();
