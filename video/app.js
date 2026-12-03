@@ -105,6 +105,23 @@ async function trimBitmap(bmp){
 }
 // um endereço por foto (antes cada redesenho da lista criava outro e nenhum era solto)
 const URLS=new WeakMap(); const urlDe=b=>{ let u=URLS.get(b); if(!u){ u=URL.createObjectURL(b); URLS.set(b,u); } return u; };
+// ajuste de cada foto quando a oferta tem mais de uma (ex.: cerveja + selo): it.fa[i] = {s, dx, dy}
+function fotosCtl(it,nf,pv){
+  const out=[];
+  for(let i=0;i<nf;i++){
+    const r=(label,k,min,max,step,d,fmt)=>{ const cur=()=>((it.fa&&it.fa[i]&&it.fa[i][k])??d); const o=el('span',{class:'st'},fmt(cur()));
+      const inp=el('input',{type:'range',min,max,step,value:cur(),oninput:e=>{ it.fa={...(it.fa||{})}; it.fa[i]={...(it.fa[i]||{}),[k]:+e.target.value}; o.textContent=fmt(+e.target.value); drawPreview(it,pv); saveJob(); }});
+      return el('label',{class:'f rg'},el('span',{},label,' ',o),inp); };
+    const sg=v=>(v>0?'+':'')+v, pc=v=>Math.round(v*100)+'%';
+    out.push(el('b',{class:'ctlh',style:'font-weight:500;opacity:.8'},'Foto '+(i+1)),r('Tamanho','s',0.3,2,0.05,1,pc),r('Para cima / baixo','dy',-500,500,5,0,sg),r('Para os lados','dx',-500,500,5,0,sg));
+  }
+  return out;
+}
+function aj18(it,k,label,min,max,step,d,pv){
+  const cur=()=>((it.m18&&it.m18[k])??d), fmt=k==='s'?v=>Math.round(v*100)+'%':v=>(v>0?'+':'')+v; const o=el('span',{class:'st'},fmt(cur()));
+  const inp=el('input',{type:'range',min,max,step,value:cur(),oninput:e=>{ it.m18={...(it.m18||{}),[k]:+e.target.value}; o.textContent=fmt(+e.target.value); drawPreview(it,pv); saveJob(); }});
+  return el('label',{class:'f rg'},el('span',{},label,' ',o),inp);
+}
 function renderItems(){
   const box=$('#items'); box.innerHTML='';
   if(!V.job.items.length){ box.append(el('div',{class:'st'},'Nenhum produto ainda. Cole a lista que o cliente mandou em "Colar lista de produtos", traga do Gerador de Ofertas ou adicione um por um em "+ Produto".')); return; }
@@ -132,12 +149,15 @@ function renderItems(){
       rng('Para os lados','dx',-300,300,5,0,sg),
       el('label',{class:'f'},'Cópias',el('select',{onchange:e=>{ it.copias=+e.target.value; saveJob(); renderItems(); }},...[1,2,3].map(n=>{ const o=el('option',{value:n},n===1?'1 (só ele)':n+' cópias'); if((it.copias||1)===n) o.selected=true; return o; }))),
       (nf>1||(it.copias|0)>1)?el('label',{class:'f'},nf>1?'Fotos':'Arrumar cópias',el('select',{title:'Como arrumar as fotos diferentes',onchange:e=>{ it.arranjo=e.target.value; saveJob(); drawPreview(it,pv); }},...[['auto','Automático'],['pilha','Uma em cima da outra'],['lado','Lado a lado'],...((nf===3||(nf<=1&&(it.copias|0)===3))?[['grupo','Em grupo (2 atrás, 1 na frente)']]:[])].map(([v,t])=>{ const o=el('option',{value:v},t); if((it.arranjo||'auto')===v) o.selected=true; return o; }))):null,
+      ...(nf>1?fotosCtl(it,nf,pv):[]),
+      el('label',{class:'f'},'Selo 18+',el('select',{title:'Selo de bebida alcoólica (automático pelo nome do produto)',onchange:e=>{ const v=e.target.value; if(v==='auto') delete it.mais18; else it.mais18=v==='sim'; saveJob(); renderItems(); }},...[['auto','Automático'+(E.ALCOOL.test(E.norm(it.tela||it.name||''))?' (sim)':' (não)')],['sim','Sim'],['nao','Não']].map(([v,t])=>{ const o=el('option',{value:v},t); if((it.mais18==null?'auto':it.mais18?'sim':'nao')===v) o.selected=true; return o; }))),
+      ...(E.temMais18(it)?[aj18(it,'s','18+ tamanho',0.5,2,0.05,1,pv),aj18(it,'dy','18+ cima / baixo',-900,300,5,0,pv),aj18(it,'dx','18+ lados',-800,150,5,0,pv)]:[]),
       el('b',{class:'ctlh'},'Preço e texto'),
       rng('Tamanho','tEsc',0.6,1.6,0.02,1,pc),
       rng('Para cima / baixo','tDy',-400,400,5,0,sg),
       rng('Para os lados','tDx',-300,300,5,0,sg),
       el('button',{class:'lnk',title:'Usa este ajuste do preço e do texto em todas as ofertas do vídeo',onclick:()=>{ for(const o of V.job.items){ o.tEsc=it.tEsc; o.tDx=it.tDx; o.tDy=it.tDy; } saveJob(); renderItems(); toast('Ajuste do preço aplicado em todas as ofertas.'); }},'usar em todas'),
-      el('button',{class:'lnk',onclick:()=>{ for(const k of ['esc','dx','dy','copias','arranjo','tEsc','tDx','tDy']) delete it[k]; saveJob(); renderItems(); }},'voltar ao padrão'));
+      el('button',{class:'lnk',onclick:()=>{ for(const k of ['esc','dx','dy','copias','arranjo','tEsc','tDx','tDy','fa','m18']) delete it[k]; saveJob(); renderItems(); }},'voltar ao padrão'));
     const say=el('div',{class:'say'},'🔊 '+E.fraseOferta({...it,falado:itemFalado(it)},V.model));
     const fal=el('input',{value:itemFalado(it),title:'Como a voz lê o produto',onchange:e=>{ const v=e.target.value.trim(); it.falado=v; if(v&&v!==E.nomeFaladoAuto(it.name)){ FALADO[E.norm(it.name)]=v; } else delete FALADO[E.norm(it.name)]; LS.set(FALADO_KEY,FALADO); upd('falado',v); }});
     const row=el('div',{class:'it'+(it.on?'':' off')},

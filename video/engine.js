@@ -290,7 +290,15 @@ export function arranjoDe(imgs,it={}){
   // três pacotes "quadrados" (amendoim, café): em grupo, dois atrás e um na frente, maiores que numa fila
   return imgs.length===3&&m>=0.6?'grupo':'lado';
 }
-function productBoxesMulti(imgs,it={},L=null,cfg=null){
+// ajuste de cada foto (it.fa[i] = {s, dx, dy}): tamanho a partir da base da foto, e posição
+function ajFotos(R,it){
+  const fa=it.fa; if(!fa) return R;
+  for(const b of R.boxes){ const a=fa[b.i]; if(!a) continue; const s=a.s||1, nw=b.w*s, nh=b.h*s;
+    b.x+=(b.w-nw)/2+(a.dx||0); b.y+=(b.h-nh)+(a.dy||0); b.w=nw; b.h=nh; }
+  return R;
+}
+function productBoxesMulti(imgs,it={},L=null,cfg=null){ return ajFotos(productBoxesMulti0(imgs,it,L,cfg),it); }
+function productBoxesMulti0(imgs,it={},L=null,cfg=null){
   const C=cfg||{cx:540,topo:900,base:1880,maxW:880,area:400000};
   const top=Math.max(C.topo,L&&L.textBottom?L.textBottom+30:C.topo), bot=C.base, boxH=bot-top;
   const ars=imgs.map(i=>i.width/i.height), n=imgs.length, cx=C.cx+(it.dx||0), cy=top+boxH/2+(it.dy||0);
@@ -352,6 +360,16 @@ function slamAt(ctx,t,ax,ay,fn,k=1.1){
   ctx.save(); ctx.globalAlpha*=clamp(t/0.06); ctx.translate(ax,ay); ctx.scale(s,s); ctx.translate(-ax,-ay); fn(); ctx.restore();
 }
 // bebida alcoólica: selo 18+ (Baratão)
+// selo 18+ (bebida alcoólica): automático pelo nome, ou it.mais18 true/false; it.m18 = {s, dx, dy} ajuste por oferta
+export function temMais18(it){ return it.mais18??ALCOOL.test(norm(it.tela||it.name||'')); }
+function drawMais18(ctx,it,t,cfg){
+  if(!temMais18(it)) return;
+  const c=cfg||{x:885,y:1560,r:72}, a=it.m18||{}, r=c.r*(a.s||1), x=c.x+(a.dx||0), y=c.y+(a.dy||0);
+  popAt(ctx,t,x,y,()=>{ ctx.save(); ctx.lineWidth=r*0.17; ctx.strokeStyle=c.cor||'#d7141e';
+    if(c.fundo!==false){ ctx.fillStyle=c.fundo||'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(x,y,r-ctx.lineWidth/2,0,Math.PI*2); ctx.fill(); }
+    ctx.beginPath(); ctx.arc(x,y,r-ctx.lineWidth/2,0,Math.PI*2); ctx.stroke();
+    ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.font=`${r*0.95}px MontB`; ctx.letterSpacing='-2px'; ctx.fillText('18+',x,y+r*0.33); ctx.restore(); });
+}
 export const ALCOOL=/\b(cerveja|chopp?|vinho|espumante|vodka|whisky|whiskey|uisque|cachaca|licor|gin|rum|conhaque|tequila|aperitivo|bebida mista|beats)\b/;
 export function drawOffer(ctx,it,img,L,lt,A,precoLt=null,pulo=null,model=null){
   const e=L.e||1, intB=L.top+270*e, x0=L.x0, T=model&&model.entra?{...ENTRA,...model.entra}:ENTRA;
@@ -364,10 +382,7 @@ export function drawOffer(ctx,it,img,L,lt,A,precoLt=null,pulo=null,model=null){
   // produto: pop a partir do centro
   if(img){ const P=productBoxes(img,it,L,D.produto||null); drawProduct(ctx,img,P,lt-T.produto,0.06); }
   // 18+ nas bebidas alcoólicas
-  const m18=D.mais18; if(m18&&(it.mais18??ALCOOL.test(norm(it.tela||it.name||'')))){
-    popAt(ctx,lt-(T.mais18??T.selo),m18.x,m18.y,()=>{ ctx.save(); ctx.lineWidth=m18.r*0.17; ctx.strokeStyle=m18.cor||'#d7141e';
-      ctx.beginPath(); ctx.arc(m18.x,m18.y,m18.r-ctx.lineWidth/2,0,Math.PI*2); ctx.stroke();
-      ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.font=`${m18.r*0.95}px MontB`; ctx.letterSpacing='-2px'; ctx.fillText('18+',m18.x,m18.y+m18.r*0.33); ctx.restore(); }); }
+  drawMais18(ctx,it,lt-(T.mais18??T.selo),D.mais18);
   }
   if(MODE==='produto') return;
   ctx.fillStyle='#fff'; ctx.textBaseline='alphabetic'; ctx.textAlign='left';
@@ -500,6 +515,7 @@ export function drawCaixa(ctx,it,img,L,lt,A,precoLt,model){
   ctx.textBaseline='alphabetic'; ctx.textAlign='left';
   // produto
   if(img&&MODE!=='texto'){ const pc=L.sem?{...C.produto,topo:Math.min(C.produto.topo,L.textBottom+40)}:C.produto; const P=productBoxes(img,it,L,pc); drawProduct(ctx,img,P,lt-T.produto,T.copia||0); }
+  if(MODE!=='texto') drawMais18(ctx,it,lt-(T.mais18??T.produto??0.4),C.mais18);
   if(MODE==='produto') return;
   if(L.sem){ drawSemClube(ctx,L,lt,A,precoLt,model); return; }
   // nome
