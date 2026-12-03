@@ -250,7 +250,9 @@ export function layoutOffer(ctx,it,model){
   L.gap1=23*e; L.gap2=20;
   // onde o texto termina (para o "no CLUBE" não encostar na descrição)
   L.textBottom=top+L.ds*0.72+10+(L.lines.length-1+(L.old?1:0))*L.lineH+L.ds*0.3;
-  L.tagY=Math.max(D.seloTopo??862,Math.round(L.textBottom+18)); L.tagX=D.seloX??598;
+  // limite por cliente: caixa logo embaixo da descrição; o "no CLUBE" desce para baixo dela
+  L.lv=limiteValor(it.limite); if(L.lv){ const K=D.limite||{}; L.limW=(K.w??230)*e; L.limH=L.limW*0.5; L.limY=K.y??Math.round(L.textBottom+16); }
+  L.tagY=Math.max(D.seloTopo??862,Math.round((L.lv?L.limY+L.limH:L.textBottom)+18)); L.tagX=D.seloX??598;
   const W=L.intW+L.gap1+L.colW+L.gap2+L.descW;
   // colX: centro da coluna dos centavos fixo (Destak): o inteiro cresce para a esquerda e a descrição começa sempre no mesmo x
   if(D.colX!=null){ L.x0=Math.round(D.colX-L.colW/2-L.gap1-L.intW); if(D.descX!=null) L.descX=D.descX; }
@@ -393,6 +395,9 @@ export function drawOffer(ctx,it,img,L,lt,A,precoLt=null,pulo=null,model=null){
   // "no CLUBE": pop a partir do centro do selo
   if(L.club&&A.tag){ const se=D.seloEscala||1, tw=A.tag.width*se, th=A.tag.height*se, tx=L.tagX??598, ty=L.tagY||862;
     popAt(ctx,lt-T.selo,tx+tw/2,ty+th/2,()=>ctx.drawImage(A.tag,tx,ty,tw,th)); }
+  // limite por cliente (como na arte): caixa embaixo da descrição
+  if(L.lv){ const K=D.limite||{}, x=L.descX??(colX+L.colW+L.gap2), w=L.limW, h=L.limH, y=L.limY;
+    popAt(ctx,lt-(T.limite??T.descricao),x+w/2,y+h/2,()=>{ rr(ctx,x,y,w,h,(K.r??14)*e,K.fill||'#fff'); boxLines(ctx,['LIMITE DE',L.lv,'POR CLIENTE'],F.bk,x,y,w,h,K.cor||'#111'); }); }
 }
 export function layoutFor(ctx,it,model){ return model.layout==='caixa'?layoutCaixa(ctx,it,model):layoutOffer(ctx,it,model); }
 // ajuste por oferta do bloco de textos (preço, nome, caixas): it.tEsc (tamanho), it.tDx / it.tDy (posição)

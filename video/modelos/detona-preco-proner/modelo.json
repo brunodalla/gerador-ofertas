@@ -68,5 +68,11 @@
   "precoPulo": {
     "escala": 0.28,
     "antes": 0.15
+  },
+  "detona": {
+    "limite": {
+      "fill": "#004c9a",
+      "cor": "#ffffff"
+    }
   }
 }

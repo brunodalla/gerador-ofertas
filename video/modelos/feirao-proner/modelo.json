@@ -84,6 +84,10 @@
     "descTam": 46,
     "seloX": 640,
     "seloTopo": 1000,
-    "seloEscala": 0.86
+    "seloEscala": 0.86,
+    "limite": {
+      "fill": "#004c9a",
+      "cor": "#ffffff"
+    }
   }
 }

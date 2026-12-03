@@ -150,7 +150,7 @@ function renderItems(){
           el('label',{class:'f'},'Preço clube',el('input',{value:it.club??'',placeholder:'(sem)',onchange:e=>upd('club',e.target.value)})),
           el('label',{class:'f'},'Unidade',el('input',{value:it.unit||'UND',onchange:e=>upd('unit',e.target.value.toUpperCase())})),
           el('label',{class:'f wide'},'Nome falado',fal),
-          V.model.layout==='caixa'?el('label',{class:'f'},'Limite',el('input',{value:it.limite||'',placeholder:'ex.: 24 UND',title:'Aparece na caixa "LIMITE DE … POR CLIENTE"',onchange:e=>upd('limite',e.target.value.toUpperCase())})):null,
+          el('label',{class:'f'},'Limite',el('input',{value:it.limite||'',placeholder:'ex.: 24 UND',title:'Aparece na caixa "LIMITE DE … POR CLIENTE"',onchange:e=>upd('limite',e.target.value.toUpperCase())})),
           V.model.layout==='caixa'?el('label',{class:'f',style:'grid-column:span 3'},'Observação',el('input',{value:it.obs||'',placeholder:'ex.: EXCETO ZERO LACTOSE',onchange:e=>upd('obs',e.target.value.toUpperCase())})):null,
           el('label',{class:'f wide',title:'Texto da validade na lateral só desta oferta (ex.: bebidas que valem até domingo). Vazio = a validade geral do vídeo.'},'Validade desta oferta (lateral)',el('input',{value:it.val||'',placeholder:(V.job.val||'')+'  (vazio = a validade geral)',onchange:e=>upd('val',e.target.value.toUpperCase().trim())}))),
         say,ctl),

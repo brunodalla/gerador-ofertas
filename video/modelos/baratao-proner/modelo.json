@@ -120,6 +120,10 @@
       "r": 70
     },
     "seloEscala": 0.86,
-    "descW": 350
+    "descW": 350,
+    "limite": {
+      "fill": "#004c9a",
+      "cor": "#ffffff"
+    }
   }
 }
