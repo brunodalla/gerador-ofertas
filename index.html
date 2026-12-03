@@ -823,9 +823,9 @@ const PRICE_RX=/(?:R\$\s*)?(\d{1,4}(?:[.,]\d{2}))(?!\d)/g;
 function parseItemLine(line){
   let t=line.replace(/^[\s•\-–—*·]+/,'').replace(/\s+/g,' ').trim();
   const hl=/★|\bDESTAQUE\b/i.test(t); t=t.replace(/★/g,'').replace(/\.?\s*DESTAQUE(:[^.]*)?\.?\s*$/i,'').trim();
-  const notes=[]; const limTxt=a=>{ const n=/(\d+)\s*(KG|G|UN|UND|UNID\w*|PCT|CX|L|LT)?/i.exec(a); if(!n) return a.toUpperCase(); const u=n[2]&&/KG|G$|^L|LT/i.test(n[2])?n[2].toUpperCase():'UN'; return `LIMITE DE ${n[1]}${u} POR CLIENTE`; };
+  const notes=[]; const limTxt=a=>{ const n=/(\d+)\s*(KG|GR?\b|UN|UND|UNID\w*|PCT|PAC\w*|CX|CAIXA\w*|FD|FARDO\w*|DZ|D[UÚ]ZIA\w*|LITROS?|LT|L\b)?/i.exec(a); if(!n) return a.toUpperCase(); const u=limUnit(n[2],'UN'); return `LIMITE DE ${n[1]}${u} POR CLIENTE`; };
   t=t.replace(/\(\s*(LIMITE[^)]*)\)/ig,(m,a)=>{ notes.push(limTxt(a)); return ''; });
-  t=t.replace(/[-–—,;]?\s*\bLIMITE\s*(?:DE\s*)?(\d+\s*(?:KG|G|UN|UND|UNID\w*|PCT|CX|LT?)?\b)(\s*POR\s+CLIENTE)?/ig,(m,a)=>{ notes.push(limTxt(a)); return ''; });
+  t=t.replace(/[-–—,;]?\s*\bLIMITE\s*(?:DE\s*)?(\d+\s*(?:KG|GR?|UN|UND|UNID\w*|PCT|PAC\w*|CX|CAIXA\w*|FD|FARDO\w*|DZ|D[UÚ]ZIA\w*|LITROS?|LT?)?\b)(\s*POR\s+CL\w*)?/ig,(m,a)=>{ notes.push(limTxt(a)); return ''; });
   t=t.replace(/\(\s*(MANTER[^)]*)\)/ig,(m,a)=>{ notes.push(a); return ''; });
   // other remarks for the designer, e.g. "(Verifiquem Com O Cd Lista)": kept as a note, not in the name
   t=t.replace(/\(([^)]*)\)/g,(m,a)=>{ if(/\d/.test(a)&&a.trim().split(/\s+/).length<=3) return m; if(a.trim().split(/\s+/).length>=3||/verifi|confer|cd\b|lista|obs/i.test(a)){ notes.push(a.trim()); return ''; } return m; });
@@ -1885,8 +1885,11 @@ function procStyle(st){
 }
 function wrapW(ctx,text,fam,size,maxW){ setFont(ctx,fam,size,0); const words=text.split(/\s+/).filter(Boolean); const out=[]; let cur='';
   for(const w of words){ const t=cur?cur+' '+w:w; if(cur&&ctx.measureText(t).width>maxW){ out.push(cur); cur=w; } else cur=t; } if(cur) out.push(cur); return out; }
-function limitOf(item){ const n=(item.notes||[]).find(x=>/LIMITE/i.test(x)); if(!n) return null; const m=/(\d+)\s*(KG|G|L|LT|UN\w*|PCT|CX)?/i.exec(n); if(!m) return null;
-  const u=m[2]&&/KG|^G$|^L|LT/i.test(m[2])?m[2].toUpperCase():'UND'; return String(m[1]).padStart(2,'0')+' '+u; }
+// unidade do limite como o cliente escreveu: caixa, pacote, fardo, dúzia, kg, g, litro (o resto vira UND/UN)
+function limUnit(u,un){ u=String(u||'').toUpperCase(); if(/^(CX|CAIXA)/.test(u)) return 'CX'; if(/^(PCT|PAC|PACOTE)/.test(u)) return 'PCT'; if(/^(FD|FARDO)/.test(u)) return 'FD'; if(/^(DZ|D[UÚ]ZIA)/.test(u)) return 'DZ';
+  if(/^KG/.test(u)) return 'KG'; if(/^(G|GR)$/.test(u)) return 'G'; if(/^(L|LT|LITRO)/.test(u)) return 'L'; return un||'UND'; }
+function limitOf(item){ const n=(item.notes||[]).find(x=>/LIMITE/i.test(x)); if(!n) return null; const m=/(\d+)\s*(KG|GR?\b|LITROS?|LT|L\b|UN\w*|PCT|PAC\w*|CX|CAIXA\w*|FD|FARDO\w*|DZ|D[UÚ]ZIA\w*)?/i.exec(n); if(!m) return null;
+  return String(m[1]).padStart(2,'0')+' '+limUnit(m[2],'UND'); }
 // returns {w,h,ops}: ops drawn relative to the block's top-left
 function procLayout(ctx,st,item,s){
   const S=procStyle(st), F=S.F0*s*(S.k||1), ops=[]; const club=st.kind==='club'&&item.club;
