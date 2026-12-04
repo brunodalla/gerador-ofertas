@@ -1998,12 +1998,23 @@ function stampHlts(ctx,A,item,k,gw,cell,bgl){ if(!STAMP_END||!itemHlt(item).leng
 function procDraw(ctx,A,L,x,y){
   const ink=INKO||((BGL!=null&&BGL<165)?'#ffffff':'#111111');
   for(const o of L.ops){
-    if(o.box){ const im=o.img&&A['r_'+o.img]; ctx.fillStyle=o.col==='blue'?rasterColor(im||A['r_'+(CUR_T&&procBoxFile(CUR_T))]):o.col; ctx.beginPath(); ctx.roundRect(x+o.x,y+o.y,o.w,o.h,Math.min(o.h*0.16,18)); ctx.fill(); continue; }
+    if(o.box){ const im=o.img&&A['r_'+o.img]; ctx.fillStyle=o.col==='blue'?boxVsBg(ctx,rasterColor(im||A['r_'+(CUR_T&&procBoxFile(CUR_T))]),x+o.x,y+o.y,o.w,o.h):o.col; ctx.beginPath(); ctx.roundRect(x+o.x,y+o.y,o.w,o.h,Math.min(o.h*0.16,18)); ctx.fill(); continue; }
     if(o.img!==undefined||o.fallback){ const im=o.img&&A['r_'+o.img]; if(im) ctx.drawImage(im,x+o.x,y+o.y,o.w,o.h);
       else { ctx.fillStyle='#e2121b'; ctx.beginPath(); ctx.roundRect(x+o.x,y+o.y,o.w,o.h,o.h*0.3); ctx.fill(); setFont(ctx,"'Alfa'",o.h*0.55,0); ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.fillText('no CLUBE',x+o.x+o.w/2,y+o.y+o.h*0.72); ctx.textAlign='left'; } continue; }
     setFont(ctx,o.fam,o.size,0); ctx.fillStyle=o.col==='ink'?ink:o.col; ctx.textAlign=o.align||'left'; ctx.textBaseline='alphabetic'; ctx.fillText(o.t,x+o.x,y+o.y);
   }
   ctx.textAlign='left';
+}
+// caixa azul (clube, limite, destaque) da mesma cor do fundo some: aí usa um azul mais claro (ou mais escuro num fundo claro)
+function boxVsBg(ctx,col,x,y,w,h){
+  const m=/rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(col)||/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(col); if(!m) return col;
+  const c=m[0].startsWith('rgb')?[+m[1],+m[2],+m[3]]:[1,2,3].map(i=>parseInt(m[i],16));
+  let bg=null; try{ const pts=[[x-4,y+h/2],[x+w+4,y+h/2],[x+w/2,y-4],[x+w/2,y+h+4],[x-4,y-4],[x+w+4,y+h+4]].map(([px,py])=>ctx.getImageData(Math.max(0,Math.round(px)),Math.max(0,Math.round(py)),1,1).data);
+    const near=pts.filter(d=>Math.abs(d[0]-c[0])+Math.abs(d[1]-c[1])+Math.abs(d[2]-c[2])<36); if(near.length>=3) bg=near[0]; }catch(e){ return col; }
+  if(!bg) return col;
+  const lum=(0.299*c[0]+0.587*c[1]+0.114*c[2])/255;
+  const n=lum<0.55?c.map(v=>Math.min(255,Math.round(v*1.3+12))):c.map(v=>Math.round(v*0.72));
+  return 'rgb('+n.join(',')+')';
 }
 function procBoxFile(T){ const c=(T.grid&&T.grid.recipes.club&&T.grid.recipes.club.stamp)||(T.capa.club&&T.capa.club.stamp); return c?procStyle(c).box:null; }
 function stampGeom(ctx,st,item,s){
