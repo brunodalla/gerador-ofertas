@@ -1911,17 +1911,18 @@ function procLayout(ctx,st,item,s){
   const UL=unitLines(unit); const ut=UL?UL[1]:/100G/.test(unit)?'100G':/KG/.test(unit)?'KG':'UND';
   // price row: [R$] INT. [cents/unit]
   const dK=S.dotK||1, IN=mtx(ctx,p.int,S.fam,F), DT=mtx(ctx,'.',S.fam,F*dK); const I={w:IN.w+DT.w}; const cap=mtx(ctx,'0',S.fam,F).asc;
-  const C=mtx(ctx,p.cents,S.fam,F*S.rC), U=UL?(()=>{ const a=mtx(ctx,UL[0],S.fam,F*S.rU*0.85), b=mtx(ctx,UL[1],S.fam,F*S.rU*0.85); return {w:Math.max(a.w,b.w),asc:a.asc}; })():mtx(ctx,ut,S.fam,F*S.rU), R=S.rs?mtx(ctx,'R$',S.fam,F*S.rRS):{w:0,asc:0};
+  const C=mtx(ctx,p.cents,S.fam,F*S.rC), U=UL?(()=>{ let z=F*S.rU*0.85; const w0=Math.max(mtx(ctx,UL[0],S.fam,z).w,mtx(ctx,UL[1],S.fam,z).w); const C0=mtx(ctx,p.cents,S.fam,F*S.rC).w; if(w0>C0) z*=C0/w0;   /* "CADA / 100G" cabe embaixo dos centavos, em cima do ponto */
+      const a=mtx(ctx,UL[0],S.fam,z), b=mtx(ctx,UL[1],S.fam,z); return {w:Math.max(a.w,b.w),asc:a.asc,z}; })():mtx(ctx,ut,S.fam,F*S.rU), R=S.rs?mtx(ctx,'R$',S.fam,F*S.rRS):{w:0,asc:0};
   // as in the PSDs: small R$ at the top-left, cents/unit column sitting over the dot of "9."
   const g1=S.rs?F*0.02:0, ov=F*0.14; const colW=Math.max(C.w,U.w);
   // "CADA / 100G" em duas linhas desce até a altura do ponto: começa depois do ponto, sem encostar
-  const uSh=UL?Math.max(0,(R.w+g1+I.w+F*0.04)-(R.w+g1+I.w-ov+(colW-U.w)/2)):0;
+  const uSh=0;
   const rowW=R.w+g1+I.w-ov+colW+uSh;
   const row=(x,y,col)=>{ // y = top of the digits
     if(S.rs) ops.push({t:'R$',fam:S.fam,size:F*S.rRS,x,y:y+R.asc,col});
     ops.push({t:p.int,fam:S.fam,size:F,x:x+R.w+g1,y:y+cap,col}); ops.push({t:'.',fam:S.fam,size:F*dK,x:x+R.w+g1+IN.w,y:y+cap+(dK<1?F*0.06:0),col});
     const cx=x+R.w+g1+I.w-ov; ops.push({t:p.cents,fam:S.fam,size:F*S.rC,x:cx+(colW-C.w)/2,y:y+C.asc,col});
-    if(UL){ const z=F*S.rU*0.85; UL.forEach((t,i)=>{ const w=mtx(ctx,t,S.fam,z).w; ops.push({t,fam:S.fam,size:z,x:cx+uSh+(colW-U.w)/2+(U.w-w)/2,y:y+C.asc+F*0.03+U.asc+i*U.asc*1.3,col}); }); }
+    if(UL){ const z=U.z; UL.forEach((t,i)=>{ const w=mtx(ctx,t,S.fam,z).w; ops.push({t,fam:S.fam,size:z,x:cx+uSh+(colW-U.w)/2+(U.w-w)/2,y:y+C.asc+F*0.03+U.asc+i*U.asc*1.3,col}); }); }
     else ops.push({t:ut,fam:S.fam,size:F*S.rU,x:cx+(colW-U.w)/2,y:y+C.asc+F*0.035+U.asc,col}); };
   const nS=F*S.rN*(club?1.15:1)*NAMESIZE*((item.adj&&item.adj.ns)||1), lh=nS*1.18;
   const nameTxt=caseName(item.name,S.caps?'AB':(S.nSample.split(/\r/)[0]||'Ab'));
