@@ -1288,6 +1288,20 @@ function layoutCells(T,present,colors){
     for(const r of rs) for(let c=0;c<C;c++){ if(own[s].some(x=>x[0]===r&&x[1]===c)) continue; if(free.some(f=>f[0]===r&&f[1]===c)) rest.push([r,c]); else ok=false; }
     if(ok&&rest.length){ own[s]=own[s].concat(rest); free=free.filter(f=>!rest.some(x=>x[0]===f[0]&&x[1]===f[1])); }
   }
+  // sobrou espaço longe do destaque: o destaque ainda ocupa a linha inteira, e quem estava ao lado dele
+  // (quadro simples) desce para o espaço vazio. Ex.: Mega Feirão sem um produto do meio: o alho vai para o buraco
+  // e o destaque de cima fica de fora a fora, em vez de um quadro esticar para dois.
+  free.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  for(const s of T.hl.filter(k=>own[k])){
+    if(!free.length) break;
+    const rs=[...new Set(own[s].map(u=>u[0]))];
+    const occ=Object.keys(own).filter(k=>k!==s&&own[k].some(u=>rs.includes(u[0])));
+    if(!occ.length||occ.length>free.length) continue;
+    if(!occ.every(k=>!T.hl.includes(k)&&own[k].length===1)) continue;
+    if(own[s].length+occ.length!==rs.length*C) continue;
+    occ.sort((a,b)=>own[a][0][0]-own[b][0][0]||own[a][0][1]-own[b][0][1]);
+    for(const k of occ){ own[s].push(own[k][0]); own[k]=[free.shift()]; }
+  }
   for(let pass=0;pass<6&&free.length;pass++){
     free=free.filter(u=>{
       const adj=growers.map(s=>{ let v=0,h=0; for(const x of own[s]){ if(x[1]===u[1]&&Math.abs(x[0]-u[0])===1) v=1; if(x[0]===u[0]&&Math.abs(x[1]-u[1])===1) h=1; } return {s,v,h}; }).filter(a=>a.v||a.h)
