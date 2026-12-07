@@ -1253,6 +1253,37 @@ function drawTag(ctx,text,x,y,maxW,bg,fg){
 // ---------- modelos ----------
 let TPL=null;              // modelo atual
 function useTemplate(T){ TPL=T; SLOT_ORDER=Object.keys(T.slots); }
+// FORMAÇÕES dos modelos de quadros fixos (Shop Estok, Iguatemi): mesma área da grade, outra divisão em linhas iguais
+// (ex.: 6 produtos em 2+2+2). A 1ª é a do modelo. Destaque fica no quadro que cai onde estava o destaque do modelo.
+function legacyForms(V,n){
+  const ck=V.id+'|'+n; if(legacyForms.c&&legacyForms.c[ck]) return legacyForms.c[ck]; (legacyForms.c=legacyForms.c||{});
+  const out=[V]; if(n<2||V.plain||V.byCount||V.fixed){ legacyForms.c[ck]=out; return out; }
+  const x0=V.cols[0], x1=V.cols[V.cols.length-1], y0=V.rows[0], y1=V.rows[V.rows.length-1], W=x1-x0, H=y1-y0;
+  const near=(a,b)=>{ const p=parseInt(a.slice(1),16), q=parseInt(b.slice(1),16); return Math.abs((p>>16)-(q>>16))+Math.abs(((p>>8)&255)-((q>>8)&255))+Math.abs((p&255)-(q&255))<30; };
+  const pal=[]; for(const [k,sl] of Object.entries(V.slots)) if(!V.hl.includes(k)&&!pal.some(c=>near(c,sl.color))) pal.push(sl.color); if(!pal.length) pal.push('#ffffff');
+  const hcen=V.hl.filter(k=>V.slots[k]).map(k=>{ const c=cellOf(V,V.slots[k].units); return {k,x:c.x+Math.min(c.w/2,c.w*0.3),y:c.y+c.h/2,color:V.slots[k].color}; });   // destaque largo fica do lado esquerdo
+  const vc=Object.entries(V.slots).filter(([k])=>!V.hl.includes(k)).map(([k,sl])=>{ const c=cellOf(V,sl.units); return c.w/c.h; });
+  const ar0=vc.length?vc.reduce((a,b)=>a+b,0)/vc.length:1;
+  const keyOf=T=>Object.values(T.slots).map(sl=>{ const c=cellOf(T,sl.units); return [c.x,c.y,c.w,c.h].map(Math.round).join(','); }).sort().join('|');
+  const seen=new Set([keyOf(V)]), cand=[];
+  const spansOf=(C,m,flip)=>{ if(m===C) return Array(C).fill(1); if(m===1) return [C]; const d=C-m; if(d>m||d<0) return null; const sp=Array(m).fill(1); for(let k=0;k<d;k++) sp[flip?m-1-k:k]=2; return sp; };
+  const build=(C,parts,flip0)=>{ const R=parts.length; const rows=Array.from({length:R+1},(_,r)=>Math.round(y0+H*r/R)), cols=Array.from({length:C+1},(_,c)=>Math.round(x0+W*c/C));
+    const slots={}, L='ABCDEFGHIJKLMNOPQRSTUVWXYZ'; let i=0; const geo=[];
+    for(let r=0;r<R;r++){ const sp=spansOf(C,parts[r],(r%2===1)!==flip0); if(!sp) return null; let c=0;
+      for(const w of sp){ const units=[]; for(let k=0;k<w;k++) units.push([r,c+k]); const k=L[i++]; slots[k]={units,color:pal[(r+c)%2%pal.length]};
+        geo.push({k,x:cols[c],y:rows[r],w:cols[c+w]-cols[c],h:rows[r+1]-rows[r]}); c+=w; } }
+    if(geo.some(c=>c.w/c.h>3.3||c.h/c.w>2.7||c.w<200||c.h<200)) return null;
+    const hl=[]; for(const h of hcen){ const g=geo.find(c=>h.x>=c.x&&h.x<c.x+c.w&&h.y>=c.y&&h.y<c.y+c.h&&!hl.includes(c.k)); if(g){ hl.push(g.k); slots[g.k].color=h.color; } }
+    const T={...V,rows,cols,slots,hl}; delete T.more; delete T.clubPref; delete T.simplePref;
+    const v=geo.reduce((a,c)=>a+Math.abs(Math.log((c.w/c.h)/ar0)),0)/geo.length, uni=geo.every(c=>Math.abs(c.w-geo[0].w)<3&&Math.abs(c.h-geo[0].h)<3);
+    return {T,v:v-(uni?10:0)}; };
+  for(let C=1;C<=4;C++){ const ok=[]; for(let m=1;m<=C;m++) if(m===C||m===1||C-m<=m) ok.push(m);
+    const rec=(left,parts)=>{ if(parts.length>5) return; if(left===0){ if(parts.length) for(const fl of [false,true]){ const b=build(C,parts,fl); if(!b) continue; const k=keyOf(b.T); if(seen.has(k)) continue; seen.add(k); cand.push(b); } return; }
+      for(const m of ok) if(m<=left) rec(left-m,[...parts,m]); };
+    rec(n,[]); }
+  cand.sort((a,b)=>a.v-b.v); cand.slice(0,11).forEach((c,i)=>{ c.T.id=V.id+'~f'+(i+1); c.T.name=V.name+' · formação '+(i+2); out.push(c.T); });
+  legacyForms.c[ck]=out; return out;
+}
 function cellOf(T,units){
   const rs=units.map(u=>u[0]), cs=units.map(u=>u[1]);
   const r0=Math.min(...rs), r1=Math.max(...rs), c0=Math.min(...cs), c1=Math.max(...cs);
@@ -3986,6 +4017,7 @@ function activate(g){ const T=window.TPLS[g.tpl]||TPL; if(!T) return T;
       if(T.byCount[n]) V=window.TPLS[T.byCount[n]]||T;
       else if(n>6&&O) V=(O.more&&window.TPLS[O.more]&&n>Object.keys(O.slots).length)?window.TPLS[O.more]:O; }
     else { while(V.more&&window.TPLS[V.more]&&act.length>Object.keys(V.slots).length) V=window.TPLS[V.more]; }   // segue a cadeia: 6 -> 7 -> 10 itens
+    { const F=legacyForms(V,act.length); legacyForms.count=F.length; if(g.form) V=F[g.form%F.length]; }   // botão "▦ formação"
     useTemplate(tplPrepare(V));
     if(V!==T||T.more||T.byCount){ const ks=Object.keys(V.slots); const sw=g._lay&&g._lay!==V.id; g._lay=V.id; if(sw||act.some(i=>!i.slot||!ks.includes(i.slot))&&act.length<=ks.length){ const sl=autoAssign(act,V); act.forEach(i=>i.slot=''); for(const [k,i] of Object.entries(sl)) i.slot=k; } }
     return V; }
@@ -4180,10 +4212,15 @@ function inkSel(cur,onv,lab){ const opts=[['','cor: auto'],['#ffffff','cor: bran
   const sel=el('select',{class:'un',title:lab,onchange:e=>{ let v=e.target.value; if(v==='custom'){ const c=document.createElement('input'); c.type='color'; c.value=cur&&cur[0]==='#'?cur:'#ffffff'; c.oninput=()=>onv(c.value); c.click(); return; } onv(v||null); }},
     ...opts.map(([v,t])=>el('option',{value:v,selected:(cur||'')===v||(v==='custom'&&cur&&!['#ffffff','#111111'].includes(cur))},t)));
   return sel; }
+function formBtn(gi,g,T){
+  const legacy=T.kind!=='replay'; if(legacy){ activate(g); if((legacyForms.count||1)<2) return null; }
+  return el('button',{class:'lnk',title:'Troca a divisão dos quadros desta arte: uns deitados, outros em pé, mais colunas ou mais linhas. Clique de novo para ver a próxima; Shift+clique volta para a anterior.',
+    onclick:async e=>{ const cnt=()=>(legacy?legacyForms.count:gridCells.count)||1; const n=cnt(); g.form=(((g.form||0)+(e.shiftKey?-1:1))%n+n)%n; if(g.pins) delete g.pins.grid;
+      if(legacy){ activate(g); buildGridUI(); } await renderGrid(gi); const c=cnt(); g.form=(g.form||0)%c; toast(g.form?`Formação ${g.form+1} de ${c}. Clique de novo para ver a próxima.`:`Formação do modelo (1 de ${c}).`); jobChanged(); }},'▦ formação'); }
 function gridTplUI(gi){
   const g=S.grids[gi]; const T=tplOfGrid(g); if(!T) return null;
   const ik=inkSel(g.ink,v=>{ g.ink=v; renderSoon(gi); },'Cor dos preços e descrições de toda a arte');
-  if(T.kind!=='replay') return el('span',{class:'gtpl'},ik,el('span',{class:'gsz',title:'Tamanho das descrições de todos os produtos desta arte'},' letra ',fine(0.6,1.8,0.01,g.nameSize||1,v=>{ g.nameSize=v; try{ localStorage.setItem('ns:'+T.id,v); }catch(_){} renderSoon(gi); },'Tamanho das descrições',true)));
+  if(T.kind!=='replay') return el('span',{class:'gtpl'},ik,el('span',{class:'gsz',title:'Tamanho das descrições de todos os produtos desta arte'},' letra ',fine(0.6,1.8,0.01,g.nameSize||1,v=>{ g.nameSize=v; try{ localStorage.setItem('ns:'+T.id,v); }catch(_){} renderSoon(gi); },'Tamanho das descrições',true)),formBtn(gi,g,T));
   const ts=el('select',{class:'gsel',title:'Campanha desta arte',onchange:async e=>{ await setGridTemplate(g,e.target.value); buildGridUI(); await renderAll(); }},
     ...tplList().filter(x=>x.kind==='replay'&&x.client===T.client).map(x=>el('option',{value:x.id,selected:x.id===T.id},x.name)));
   activate(g);
@@ -4198,8 +4235,7 @@ function gridTplUI(gi){
   const sz=el('span',{class:'gsz',title:'Tamanho das descrições de todos os produtos desta arte'},' letra ',fine(0.6,2.2,0.01,g.nameSize||T.nameSize||1,v=>{ g.nameSize=v; try{ localStorage.setItem('ns:'+T.id,v); }catch(_){} renderSoon(gi); },'Tamanho das descrições',true));
   const pz=T.kind==='replay'?el('span',{class:'gsz',title:'Tamanho dos preços de todos os produtos desta arte'},' preço ',fine(0.6,1.6,0.01,g.priceSize||1,v=>{ g.priceSize=v; try{ localStorage.setItem('ps:'+T.id,v); }catch(_){} renderSoon(gi); },'Tamanho dos preços',true)):null;
   const rz=T.kind==='replay'?el('button',{class:'lnk',title:'Arruma de novo, sozinho, as fotos e os preços desta arte (os seus ajustes de tamanho e posição continuam valendo por cima)',onclick:()=>{ g.pins={}; renderSoon(gi); toast('Arte arrumada de novo.'); }},'↺ arrumar de novo'):null;
-  const fz=(T.kind==='replay'&&T.grid&&g.kind==='grid')?el('button',{class:'lnk',title:'Troca a divisão dos quadros desta arte: uns deitados, outros em pé, mais colunas ou mais linhas. Clique de novo para ver a próxima; Shift+clique volta para a anterior.',
-    onclick:async e=>{ const n=gridCells.count||1; g.form=(((g.form||0)+(e.shiftKey?-1:1))%n+n)%n; if(g.pins) delete g.pins.grid; await renderGrid(gi); const c=gridCells.count||1; g.form=(g.form||0)%c; toast(g.form?`Formação ${g.form+1} de ${c}. Clique de novo para ver a próxima.`:`Formação automática (1 de ${c}).`); jobChanged(); }},'▦ formação'):null;
+  const fz=(T.grid&&g.kind==='grid')?formBtn(gi,g,T):null;
   return el('span',{class:'gtpl'},ts,ks,bs,cs,sz,pz,ik,rz,fz);
 }
 // tarja e validade de cada arte (o texto da Proner traz várias campanhas, cada uma com datas e cidades próprias)
