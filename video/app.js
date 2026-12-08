@@ -355,7 +355,7 @@ async function elFetch(path,opt={}){
 function voiceSettings(){ const c=cfg(), v=V.model.voz; return {stability:c.stab??v.stability,similarity_boost:c.sim??v.similarity_boost,style:c.style??v.style??0,speed:c.speed??v.speed??1,use_speaker_boost:true}; }
 // voz fixa do modelo (voz.id): vale mesmo que não apareça na lista da conta (voz compartilhada de outro workspace).
 // Aplicada uma vez por modelo; depois o Bruno pode trocar no "ElevenLabs…" à vontade.
-function vozDoModelo(){ const z=V.model&&V.model.voz; if(!z||!z.id) return; const c=cfg(); if(c.vozModelo===z.id) return; setCfg({voiceId:z.id,voiceName:z.nome||z.id,vozModelo:z.id}); }
+function vozDoModelo(){ const z=V.model&&V.model.voz; if(!z||!z.id) return; const c=cfg(); if(c.vozModelo===z.id) return; setCfg({voiceId:z.id,voiceName:z.nome||z.id,vozModelo:z.id,stab:undefined,sim:undefined,style:undefined,speed:undefined}); }
 async function elStatus(){
   vozDoModelo();
   if(!elKey()){ st('st-el','ElevenLabs não conectado','warn'); return; }

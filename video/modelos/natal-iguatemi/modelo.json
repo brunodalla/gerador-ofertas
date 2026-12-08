@@ -30,12 +30,13 @@
     "ganho": 0.4
   },
   "voz": {
-    "nome": "Ana Alice",
+    "nome": "Clara - Loud, Pushy and Energetic",
     "stability": 0.5,
     "similarity_boost": 0.6,
     "style": 0,
-    "speed": 1.0,
-    "nivel": 0.21
+    "speed": 1.15,
+    "nivel": 0.21,
+    "id": "k9KXsQFJqzAoomTCOrJB"
   },
   "textos": {
     "intro": "Natal Iguatemi! Tudo pra sua ceia com o melhor preço!",
