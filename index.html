@@ -705,12 +705,16 @@ function parseOfferSheet(rows){
   for(const v of (rows[0]||[]).slice(1)) if(v&&/OFERTA|V[AÁ]LID/i.test(v)) cities=String(v);
   const grids=[]; let cur=null; const skipped=[];
   for(let i=1;i<rows.length;i++){
-    const r=rows[i]; const a=r[0]==null?'':String(r[0]).trim();
+    const r=rows[i]||[]; const a=r[0]==null?'':String(r[0]).trim();   // linha vazia no meio da planilha vem como buraco
     const rest=r.slice(3).filter(x=>x!=null&&String(x).trim()).map(x=>String(x).trim());
     if(/^\d+\s*GRID/i.test(a)||/^GRID\s*\d+/i.test(a)){
       const gn=rest.join(' · '); cur={label:a,items:[],note:gn,bebidas:/BEBIDA/i.test(gn),validity:/V[AÁ]LID/i.test(gn)?sideValidity(gn):null}; grids.push(cur); continue; }
     // texto nas colunas do lado, numa linha sem produto logo abaixo do grid ("GRID DE BEBIDAS VÁLIDO DE ... A ...")
     if(!a&&cur&&rest.length&&/V[AÁ]LID|BEBIDA/i.test(rest.join(' '))){ const t=rest.join(' · '); if(/BEBIDA/i.test(t)) cur.bebidas=true; if(!cur.validity&&/V[AÁ]LID/i.test(t)) cur.validity=sideValidity(t); continue; }
+    // novo título no meio da planilha, sem preço, com a tarja ao lado ("ARTE SEPARADA PÃO … PINHALZINHO" | "OFERTA VÁLIDA PARA PINHALZINHO"): outra arte, com a tarja dela
+    if(a&&r[1]==null&&r[2]==null&&rest.some(x=>/OFERTA\s+V[AÁ]LIDA|V[AÁ]LID[OA]\s+(SOMENTE\s+)?PARA/i.test(x))&&!/^DESCRI/i.test(a)){
+      const bt=rest.find(x=>/V[AÁ]LID/i.test(x)); const m=bt.match(/PARA\s+(.+?)\s*!?$/i);
+      cur={label:a,items:[],note:'',bebidas:/BEBIDA/i.test(a),validity:null,band:m?m[1].toUpperCase():''}; grids.push(cur); continue; }
     if(/PRE[CÇ]O/i.test(String(r[1]||''))||/PRE[CÇ]O/i.test(String(r[2]||''))||/^DESCRI[CÇ][AÃ]O$/i.test(a)) continue;
     if(!a) continue;
     if(!cur){ cur={label:'ARTE',items:[],note:'',bebidas:false,validity:null}; grids.push(cur); }
