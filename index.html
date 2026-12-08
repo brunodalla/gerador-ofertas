@@ -1016,9 +1016,19 @@ function simplePriceW(ctx,item,k){ const p=fmtPrice(item.price||0); setFont(ctx,
 function fmtPrice(v){ const [i,c]=v.toFixed(2).split('.'); return {int:i,cents:c}; }
 
 // ---------- components ----------
+// 2+ imagens deitadas (barra de chocolate, biscoito): uma em cima da outra, a 1ª na frente embaixo, um pouco deslocadas
+function stackRects(imgs,box,valign,maxUp){
+  const n=imgs.length, same=imgs.every(i=>i===imgs[0]), ov=same?-0.05:0.14, sh=same?0:0.08;
+  const inv=imgs.map(i=>i.height/i.width), sumInv=inv.reduce((a,b)=>a+b,0)-ov*inv.slice(1).reduce((a,b)=>a+b,0);
+  let W=Math.min(box.w/(1+sh*(n-1)), box.h/sumInv); if(W/imgs[0].width>maxUp) W=imgs[0].width*maxUp;
+  const H=W*sumInv, tw=W*(1+sh*(n-1)); let yb=valign==='bottom'?box.y+box.h:box.y+(box.h+H)/2; const x0=box.x+(box.w-tw)/2;
+  const R=[]; for(let i=0;i<n;i++){ const h=W*inv[i]; R.push({x:x0+(n>1?(i%2?sh*W*(n-1):0):0),y:yb-h,w:W,h}); yb-=h*(1-ov); } return R;
+}
+const isStack=imgs=>imgs.length>1&&imgs.every(i=>i.width>i.height*1.3);
 function drawImageFit(ctx,imgs,box,{valign='center',maxUp=3,iadj=null,rot=0}={}){
   imgs=(imgs||[]).filter(Boolean); if(!imgs.length) return;
   const n=imgs.length, same=n>1&&imgs.every(i=>i===imgs[0]);
+  if(isStack(imgs)) return drawRects(ctx,imgs,stackRects(imgs,box,valign,maxUp),iadj,rot);
   const ov=same?-0.06:0.18;            // overlap (negative = gap) for multiple images
   const lift=(n>1&&!same)?0.10:0;      // images behind sit a bit higher, filling the top of the cell
   const ar=imgs.map(i=>i.width/i.height);
@@ -1033,6 +1043,11 @@ function drawImageFit(ctx,imgs,box,{valign='center',maxUp=3,iadj=null,rot=0}={})
   // per-image adjustments (size around its own centre, X/Y, which one is in front)
   const rects=[]; for(let i=0;i<n;i++){ const [px,w]=pos[i]; const hh=(i===0||same)? h : h*0.97; const bottom=yb-(i===0?0:lift*h); let R={x:px,y:bottom-hh,w:w*(hh/h),h:hh};
     const a=iadj&&iadj[i]; if(a){ const s=a.s||1; R={x:R.x+R.w*(1-s)/2+(a.x||0),y:R.y+R.h*(1-s)/2+(a.y||0),w:R.w*s,h:R.h*s}; } rects.push(R); }
+  return drawRects(ctx,imgs,rects,iadj,rot,true);
+}
+function drawRects(ctx,imgs,rects,iadj,rot,adjDone){
+  const n=imgs.length; ctx.imageSmoothingQuality='high';
+  if(!adjDone) rects=rects.map((R,i)=>{ const a=iadj&&iadj[i]; if(!a) return R; const s=a.s||1; return {x:R.x+R.w*(1-s)/2+(a.x||0),y:R.y+R.h*(1-s)/2+(a.y||0),w:R.w*s,h:R.h*s}; });
   const zOf=i=>(iadj&&iadj[i]&&iadj[i].z!=null)?iadj[i].z:-i;
   const order=[...rects.keys()].sort((a,b)=>zOf(a)-zOf(b));
   // rotação: do conjunto (em volta do centro do grupo) e de cada imagem (em volta do próprio centro)
@@ -1046,6 +1061,7 @@ function drawImageFit(ctx,imgs,box,{valign='center',maxUp=3,iadj=null,rot=0}={})
 }
 function imgArea(imgs,box){
   imgs=(imgs||[]).filter(Boolean); if(!imgs.length) return 0;
+  if(isStack(imgs)) return stackRects(imgs,box,'center',99).reduce((a,R)=>a+R.w*R.h,0);
   const ov=(imgs.length>1&&imgs.every(i=>i===imgs[0]))?-0.06:0.18; const ar=imgs.map(i=>i.width/i.height); const sumAr=ar.reduce((a,b)=>a+b,0)-ov*ar.slice(1).reduce((a,b)=>a+b,0);
   const h=Math.min(box.h, box.w/sumAr); return h*h*sumAr;
 }
@@ -1385,7 +1401,8 @@ function chooseVariant(c,item,imgs,skin){
   if(c.big) return 'simpleBig';
   if(c.tall) return 'simpleSmall2';
   const v1=imgArea(imgs,{w:c.w-156,h:c.h-24}), v2=imgArea(imgs,{w:c.w-26,h:c.h-145});
-  return v1>v2*1.25?'simpleSmall1':'simpleSmall2';
+  const tallImg=imgs&&imgs.length&&imgs.every(i=>i.height>i.width*1.15);   // produto em pé: ao lado do preço, grande
+  return v1>v2*(tallImg?0.85:1.25)?'simpleSmall1':'simpleSmall2';
 }
 function fillCopies(imgs,box){
   if(!imgs||imgs.length!==1) return imgs; const im=imgs[0];
@@ -4225,14 +4242,15 @@ function rotImg(im,a){
   const x=c.getContext('2d'); x.translate(c.width/2,c.height/2); x.rotate(a*Math.PI/180); x.drawImage(im,-im.width/2,-im.height/2);
   return m[a]=c;
 }
-function angleFor(it,idx,im,n){ const r=it.rot&&it.rot[idx]; if(r!=null) return r; return (n>1&&im.width>im.height*1.3)?-90:0; }
-async function imgsFor(it){
+function angleFor(it,idx,im,n,legacy){ const r=it.rot&&it.rot[idx]; if(r!=null) return r; return (!legacy&&n>1&&im.width>im.height*1.3)?-90:0; }   // quadros fixos (Estok/Iguatemi): larga fica deitada e empilha
+const isLegacyG=g=>{ const T=g&&(window.TPLS[g.tpl]||TPL); return !!T&&T.kind!=='replay'; };
+async function imgsFor(it,legacy){
   const raw=await Promise.all(it.imgIds.map(getImage)); const n=raw.filter(Boolean).length;
-  return raw.map((im,i)=>im?rotImg(im,angleFor(it,i,im,n)):null).filter(Boolean);
+  return raw.map((im,i)=>im?rotImg(im,angleFor(it,i,im,n,legacy)):null).filter(Boolean);
 }
 async function gridData(g){
   const slots={};
-  for(const it of g.items){ if(!it.slot||it.removed) continue; const imgs=await imgsFor(it); slots[it.slot]={item:{name:it.name,unit:it.unit,price:it.price,club:it.club,note:it.note,notes:it.notes,punit:it.punit,cunit:it.cunit,adj:it.adj,iadj:it.iadj,namePos:it.namePos,sh:it.sh,hlt:it.hlt,hadj:it.hadj},imgs,variant:it.variant||undefined}; }
+  const lg=isLegacyG(g); for(const it of g.items){ if(!it.slot||it.removed) continue; const imgs=await imgsFor(it,lg); slots[it.slot]={item:{name:it.name,unit:it.unit,price:it.price,club:it.club,note:it.note,notes:it.notes,punit:it.punit,cunit:it.cunit,adj:it.adj,iadj:it.iadj,namePos:it.namePos,sh:it.sh,hlt:it.hlt,hadj:it.hadj},imgs,variant:it.variant||undefined}; }
   const T=activate(g);
   if(T&&T.kind==='replay'){ const v={from:(g.gvalidity&&g.gvalidity.from)||$('#in-from').value||'__/__',to:(g.gvalidity&&g.gvalidity.to)||$('#in-to').value||'__/__'}; return {kind:g.kind,bd:g.bd,title:g.title||g.label,band:g.band,validity:v,slots,nameCase:g.nameCase,nameSize:g.nameSize||T.nameSize,priceSize:g.priceSize,ink:g.ink,form:g.form||0,pins:(g.pins||(g.pins={}))}; }
   const bev=!!(g.bebidas&&TPL.bebidas);
@@ -4483,9 +4501,9 @@ async function refreshThumbs(gi){
     const th=$(`#th-${gi}-${it.i}`), fl=$(`#fl-${gi}-${it.i}`); if(!th) continue;
     th.innerHTML='';
     const raws=await Promise.all(it.imgIds.map(getImage)); const n=raws.filter(Boolean).length;
-    raws.forEach((im0,idx)=>{ if(!im0) return; const im=rotImg(im0,angleFor(it,idx,im0,n));
+    const lg=isLegacyG(g); raws.forEach((im0,idx)=>{ if(!im0) return; const im=rotImg(im0,angleFor(it,idx,im0,n,lg));
       const c=el('canvas',{width:120,height:120}); const x=c.getContext('2d'); const s=Math.min(120/im.width,120/im.height); x.drawImage(im,(120-im.width*s)/2,(120-im.height*s)/2,im.width*s,im.height*s);
-      const rb=el('button',{class:'rot',title:'Girar esta imagem',onclick:()=>{ const cur=angleFor(it,idx,im0,n); const seq=[0,-90,90,180]; const ci=seq.indexOf(cur); const nx=seq[(ci<0?0:ci+1)%4]; it.rot={...(it.rot||{}),[idx]:nx}; remember(it,{rot:it.rot}); refreshThumbs(gi); renderSoon(gi); }},'⟳');
+      const rb=el('button',{class:'rot',title:'Girar esta imagem',onclick:()=>{ const cur=angleFor(it,idx,im0,n,lg); const seq=[0,-90,90,180]; const ci=seq.indexOf(cur); const nx=seq[(ci<0?0:ci+1)%4]; it.rot={...(it.rot||{}),[idx]:nx}; remember(it,{rot:it.rot}); refreshThumbs(gi); renderSoon(gi); }},'⟳');
       th.append(el('div',{class:'tw'},c,rb)); });
     const fixedArt=!!(tplOfGrid(g)||{}).fixed;
     const bad=!fixedArt&&(it.conf==='low'||it.conf==='none'||!it.imgIds.length);
