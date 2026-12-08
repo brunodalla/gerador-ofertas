@@ -106,7 +106,11 @@ export function buildTimeline(model,items,voices,music,opts={}){
   const mStart=introTemTrilha?parts[0].end:0;
   const songStart=introTemTrilha?(model.intro.musicaDesde+parts[0].end):(model.trilha||{}).inicio;
   let mus=null;
-  if(music&&model.trilha.todoVideo){
+  if(music&&model.trilha.corrido){
+    // trilha corrida (Natal): toca do começo ao fim do vídeo, sem cortes, e some no fim (fadeFim segundos)
+    const at=model.trilha.atraso||0, ini=model.trilha.inicio||0;
+    mus={pieces:[{from:ini,to:Math.min(ini+T-at+0.5,model.trilha.fimArquivo||1e9),at,ending:true}],extra:0,stopAt:T};
+  } else if(music&&model.trilha.todoVideo){
     // intro e assinatura sem trilha própria (Baratão): a trilha toca do começo ao fim do vídeo, por baixo de tudo
     const at=model.trilha.atraso||0;
     mus=planMusic(model.trilha,model.trilha.inicio||0,T-tm.fimFolga-at,at);
@@ -177,7 +181,7 @@ export async function mixAudio(tl,A,model,{musicDb=0}={}){
     const g=(model.trilha.ganho||0.14)*Math.pow(10,musicDb/20);
     const master=oc.createGain(); master.connect(OUT);
     const mEnd=Math.min(T,tl.music.stopAt??T);
-    master.gain.setValueAtTime(g,0); master.gain.setValueAtTime(g,Math.max(0,mEnd-0.3)); master.gain.linearRampToValueAtTime(0,mEnd);
+    const ff=model.trilha.fadeFim||0.3; master.gain.setValueAtTime(g,0); master.gain.setValueAtTime(g,Math.max(0,mEnd-ff)); master.gain.linearRampToValueAtTime(0,mEnd);
     const X=0.012;
     tl.music.pieces.forEach((p,i)=>{
       const dur=Math.min(p.to-p.from,T-p.at); if(dur<=0) return;

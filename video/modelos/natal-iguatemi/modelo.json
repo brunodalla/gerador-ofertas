@@ -20,7 +20,15 @@
     "dur": 3.3333,
     "audio": "assina.mp3"
   },
-  "trilha": null,
+  "trilha": {
+    "src": "trilha.mp3",
+    "corrido": true,
+    "inicio": 0,
+    "atraso": 0,
+    "fimArquivo": 104.1,
+    "fadeFim": 2.0,
+    "ganho": 0.4
+  },
   "voz": {
     "nome": "Ana Alice",
     "stability": 0.5,
