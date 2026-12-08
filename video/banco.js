@@ -1,5 +1,5 @@
 // Produtos sem o Gerador de Ofertas: colar a lista do cliente e achar as fotos no Banco de Produtos.
-import {norm} from './engine.js';
+import {norm} from './engine.js?v=20261208c';
 
 // ---------- lista colada (WhatsApp, e-mail, planilha copiada) ----------
 const MONEY=/(?:r\$\s*)?(\d{1,4}(?:\.\d{3})*[.,]\d{2})(?!\d)/gi;
