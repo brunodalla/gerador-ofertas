@@ -30,13 +30,13 @@
     "ganho": 0.2
   },
   "voz": {
-    "nome": "Clara - Loud, Pushy and Energetic",
+    "id": "Vt2wXa5zSaS5HQMb3E9Q",
+    "nome": "Marianne - Advertisement",
     "stability": 0.5,
     "similarity_boost": 0.6,
     "style": 0,
-    "speed": 1.15,
-    "nivel": 0.21,
-    "id": "k9KXsQFJqzAoomTCOrJB"
+    "speed": 1.0,
+    "nivel": 0.21
   },
   "textos": {
     "intro": "Natal Shop Estok! Tudo pra sua ceia com o melhor preço!",
