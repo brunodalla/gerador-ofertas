@@ -1,6 +1,6 @@
 // Página "Vídeo de ofertas" (pasta /video/ do Gerador de Ofertas). Só o chat dos vídeos mexe aqui.
-import * as E from './engine.js?v=20261208d';
-import {parseLista,BANK,bankConnect,bankSearch,bankFile,usaDrive,gdLoadGis} from './banco.js?v=20261208d';
+import * as E from './engine.js?v=20261208e';
+import {parseLista,BANK,bankConnect,bankSearch,bankFile,usaDrive,gdLoadGis} from './banco.js?v=20261208e';
 
 const $=(q,el=document)=>el.querySelector(q);
 const el=(tag,attrs={},...kids)=>{ const e=document.createElement(tag); for(const [k,v] of Object.entries(attrs)){ if(k==='class') e.className=v; else if(k.startsWith('on')) e.addEventListener(k.slice(2),v); else if(k==='value') e.value=v; else if(v!==false&&v!=null) e.setAttribute(k,v===true?'':v); } for(const k of kids.flat()) if(k!=null) e.append(k.nodeType?k:document.createTextNode(k)); return e; };
@@ -393,6 +393,13 @@ async function tts(text,{seed}={}){
   let r;
   try{ r=await go(body); }
   catch(e){
+    // a voz do modelo (voz.id) não existe nesta conta: procura uma voz com o mesmo nome entre as vozes da conta
+    if(e.status===404&&/voice/i.test(e.message)){
+      const z=V.model.voz||{}; let achou=null;
+      try{ const vs=(await (await elFetch('/v1/voices')).json()).voices||[]; achou=vs.find(v=>E.norm(v.name).includes(E.norm((z.nome||'').split(' - ')[0]))); }catch(_){}
+      if(achou&&achou.voice_id!==c.voiceId){ setCfg({voiceId:achou.voice_id,voiceName:achou.name}); elStatus(); return tts(text,{seed}); }
+      throw new Error(`A voz "${c.voiceName||z.nome||c.voiceId}" não está na conta do ElevenLabs desta chave. Entre no ElevenLabs com essa conta, procure a voz em Vozes e clique em "Add" (adicionar às suas vozes); depois clique em Gerar de novo.`);
+    }
     // alguns modelos só aceitam certos valores de stability, ou não aceitam speed/style
     if(e.status===400||e.status===422){ const b2={...body,voice_settings:{stability:[0,0.5,1].reduce((a,x)=>Math.abs(x-body.voice_settings.stability)<Math.abs(a-body.voice_settings.stability)?x:a,0.5),similarity_boost:body.voice_settings.similarity_boost}}; r=await go(b2); }
     else throw e;
