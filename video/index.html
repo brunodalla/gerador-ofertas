@@ -142,6 +142,7 @@ dialog::backdrop{background:#0009}
   <div class="row" style="margin-top:8px"><button id="el-load">Conectar</button><span id="el-st" class="st"></span></div>
   <div id="el-cfg" style="display:grid;gap:8px;margin-top:10px" hidden>
     <label class="f">Voz deste modelo <select id="el-voice"></select></label>
+    <label class="f">Chave da conta dona desta voz (só se a voz for de outra conta do ElevenLabs; fica só neste navegador)<input id="el-vkey" type="password" style="width:100%" autocomplete="off" placeholder="deixe vazio para usar a chave de cima"></label>
     <label class="f">Modelo de voz <select id="el-model"></select></label>
     <div class="row">
       <label class="f">Stability <input id="el-stab" type="number" step="0.01" min="0" max="1" style="width:80px"></label>
@@ -185,6 +186,6 @@ dialog::backdrop{background:#0009}
 
 <input type="file" id="file-img" accept="image/*" hidden>
 <div id="toasts"></div>
-<script type="module" src="app.js?v=20261208e"></script>
+<script type="module" src="app.js?v=20261208f"></script>
 </body>
 </html>

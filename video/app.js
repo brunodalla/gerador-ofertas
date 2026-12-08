@@ -1,6 +1,6 @@
 // Página "Vídeo de ofertas" (pasta /video/ do Gerador de Ofertas). Só o chat dos vídeos mexe aqui.
-import * as E from './engine.js?v=20261208e';
-import {parseLista,BANK,bankConnect,bankSearch,bankFile,usaDrive,gdLoadGis} from './banco.js?v=20261208e';
+import * as E from './engine.js?v=20261208f';
+import {parseLista,BANK,bankConnect,bankSearch,bankFile,usaDrive,gdLoadGis} from './banco.js?v=20261208f';
 
 const $=(q,el=document)=>el.querySelector(q);
 const el=(tag,attrs={},...kids)=>{ const e=document.createElement(tag); for(const [k,v] of Object.entries(attrs)){ if(k==='class') e.className=v; else if(k.startsWith('on')) e.addEventListener(k.slice(2),v); else if(k==='value') e.value=v; else if(v!==false&&v!=null) e.setAttribute(k,v===true?'':v); } for(const k of kids.flat()) if(k!=null) e.append(k.nodeType?k:document.createTextNode(k)); return e; };
@@ -347,8 +347,12 @@ async function fromGenerator(){
 // ---------- ElevenLabs ----------
 const EL='https://api.elevenlabs.io';
 const elKey=()=>LS.get('video.el.key','');
+// chave própria por voz: para usar uma voz que está em outra conta do ElevenLabs
+const vozKeys=()=>LS.get('video.el.keyVoz',{})||{};
+const keyDaVoz=id=>(id&&vozKeys()[id])||'';
 async function elFetch(path,opt={}){
-  const r=await fetch(EL+path,{...opt,headers:{'xi-api-key':elKey(),...(opt.body?{'Content-Type':'application/json'}:{}),...(opt.headers||{})}});
+  const {key,...o}=opt; opt=o;
+  const r=await fetch(EL+path,{...opt,headers:{'xi-api-key':key||elKey(),...(opt.body?{'Content-Type':'application/json'}:{}),...(opt.headers||{})}});
   if(!r.ok){ let m=''; try{ const j=await r.json(); m=(j.detail&&(j.detail.message||j.detail.status||JSON.stringify(j.detail)))||JSON.stringify(j); }catch(e){ m=r.statusText; } const er=new Error(`ElevenLabs ${r.status}: ${m}`); er.status=r.status; er.msg=m; throw er; }
   return r;
 }
@@ -379,6 +383,9 @@ async function elConnect(){
     const sm=$('#el-model'); sm.innerHTML=''; for(const m of models) sm.append(el('option',{value:m.model_id},`${m.name} (${m.model_id})`));
     const wantM=c.modelId||(models.find(m=>/v4/i.test(m.model_id))||models.find(m=>m.model_id==='eleven_v3')||models.find(m=>/multilingual_v2/.test(m.model_id))||{}).model_id; if(wantM) sm.value=wantM;
     const vsx=voiceSettings(); $('#el-stab').value=vsx.stability; $('#el-sim').value=vsx.similarity_boost; $('#el-style').value=vsx.style; $('#el-speed').value=vsx.speed;
+    const vk=$('#el-vkey'); vk.value=keyDaVoz(sv.value);
+    vk.onchange=()=>{ const m=vozKeys(), k=vk.value.trim(); if(k) m[sv.value]=k; else delete m[sv.value]; LS.set('video.el.keyVoz',m); };
+    sv.addEventListener('change',()=>{ vk.value=keyDaVoz(sv.value); });
     const save=()=>{ setCfg({voiceId:sv.value,voiceName:sv.selectedOptions[0]?.textContent.replace(/ \(.*\)$/,''),modelId:sm.value,modelName:sm.selectedOptions[0]?.textContent.replace(/ \(.*\)$/,''),stab:+$('#el-stab').value,sim:+$('#el-sim').value,style:+$('#el-style').value,speed:+$('#el-speed').value}); elStatus(); renderSegs(); };
     for(const i of ['#el-voice','#el-model','#el-stab','#el-sim','#el-style','#el-speed']) $(i).onchange=save;
     save(); $('#el-cfg').hidden=false;
@@ -389,16 +396,18 @@ async function tts(text,{seed}={}){
   const c=cfg(); if(!c.voiceId) throw new Error('Escolha a voz em "ElevenLabs…".');
   const body={text,model_id:c.modelId,voice_settings:voiceSettings()}; if(seed!=null) body.seed=seed;
   // com marcação de tempo de cada letra: serve para saber quando o locutor fala o preço
-  const go=b=>elFetch(`/v1/text-to-speech/${c.voiceId}/with-timestamps?output_format=mp3_44100_128`,{method:'POST',body:JSON.stringify(b)});
+  const vkey=keyDaVoz(c.voiceId);
+  const go=b=>elFetch(`/v1/text-to-speech/${c.voiceId}/with-timestamps?output_format=mp3_44100_128`,{method:'POST',body:JSON.stringify(b),key:vkey});
   let r;
   try{ r=await go(body); }
   catch(e){
     // a voz do modelo (voz.id) não existe nesta conta: procura uma voz com o mesmo nome entre as vozes da conta
     if(e.status===404&&/voice/i.test(e.message)){
+      if(vkey) throw new Error(`A voz "${c.voiceName||c.voiceId}" também não foi encontrada com a chave própria dessa voz. Confira em "ElevenLabs…" se a chave colada é da conta onde a voz está.`);
       const z=V.model.voz||{}; let achou=null;
       try{ const vs=(await (await elFetch('/v1/voices')).json()).voices||[]; achou=vs.find(v=>E.norm(v.name).includes(E.norm((z.nome||'').split(' - ')[0]))); }catch(_){}
       if(achou&&achou.voice_id!==c.voiceId){ setCfg({voiceId:achou.voice_id,voiceName:achou.name}); elStatus(); return tts(text,{seed}); }
-      throw new Error(`A voz "${c.voiceName||z.nome||c.voiceId}" não está na conta do ElevenLabs desta chave. Entre no ElevenLabs com essa conta, procure a voz em Vozes e clique em "Add" (adicionar às suas vozes); depois clique em Gerar de novo.`);
+      throw new Error(`A voz "${c.voiceName||z.nome||c.voiceId}" não está na conta do ElevenLabs desta chave. Se ela é de outra conta, abra "ElevenLabs…", clique em Conectar e cole a chave da conta dona da voz no campo "Chave da conta dona desta voz"; depois clique em Gerar de novo.`);
     }
     // alguns modelos só aceitam certos valores de stability, ou não aceitam speed/style
     if(e.status===400||e.status===422){ const b2={...body,voice_settings:{stability:[0,0.5,1].reduce((a,x)=>Math.abs(x-body.voice_settings.stability)<Math.abs(a-body.voice_settings.stability)?x:a,0.5),similarity_boost:body.voice_settings.similarity_boost}}; r=await go(b2); }
