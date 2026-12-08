@@ -243,7 +243,14 @@ export function layoutOffer(ctx,it,model){
   L.intSize=270*e/capRatio(ctx,L.fi,'8'); ctx.font=`${L.intSize}px ${L.fi}`; ctx.letterSpacing='0px'; L.intW=ctx.measureText(p.int).width;
   L.cSize=(D.centCap??95)*e/capRatio(ctx,L.fi,'8'); ctx.font=`${L.cSize}px ${L.fi}`; L.cW=ctx.measureText(p.cents).width;
   L.uSize=(D.undCap??75)*e/capRatio(ctx,L.fi,'U'); ctx.font=`${L.uSize}px ${L.fi}`; L.uW=ctx.measureText(unit).width;
-  if(L.uW>L.cW*1.45){ L.uSize*=L.cW*1.45/L.uW; L.uW=L.cW*1.45; }
+  L.uLines=null;
+  if(L.uW>L.cW*1.45&&/\s/.test(unit.trim())){
+    // unidade comprida ("CADA 100G"): uma palavra por linha embaixo dos centavos, sem invadir o ponto
+    const ws=unit.trim().split(/\s+/), cr=capRatio(ctx,L.fi,'U'); let cap=Math.min((D.undCap??75)*e,40*e);
+    ctx.font=`${cap/cr}px ${L.fi}`; const mw=Math.max(...ws.map(w=>ctx.measureText(w).width));
+    if(mw>L.cW*1.3) cap*=L.cW*1.3/mw;
+    L.uSize=cap/cr; ctx.font=`${L.uSize}px ${L.fi}`; L.uW=Math.max(...ws.map(w=>ctx.measureText(w).width)); L.uLines=ws; L.uCap=cap;
+  } else if(L.uW>L.cW*1.45){ L.uSize*=L.cW*1.45/L.uW; L.uW=L.cW*1.45; }
   L.colW=Math.max(L.cW,L.uW,60*e);
   // descrição
   const desc=(it.tela||it.name||'').toUpperCase().replace(/\s+/g,' ').trim();
@@ -402,7 +409,9 @@ export function drawOffer(ctx,it,img,L,lt,A,precoLt=null,pulo=null,model=null){
   intIn(ctx,lt-T.inteiro,iax,iay,()=>{ ctx.font=`${L.intSize}px ${L.fi}`; ctx.letterSpacing='0px'; ctx.fillText(L.p.int,x0,intB); const pt=D.pontoTam; ctx.fillRect(colX+(D.pontoDx??-10)*e,intB-(pt??53)*e,(pt??55)*e,(pt??53)*e); });
   // centavos e unidade: pop a partir de baixo, no centro
   popAt(ctx,lt-T.centavos,cX,L.top+L.cBase,()=>{ ctx.font=`${L.cSize}px ${L.fi}`; ctx.textAlign='center'; ctx.fillText(L.p.cents,cX,L.top+L.cBase); });
-  popAt(ctx,lt-T.unidade,cX,L.top+L.uBase,()=>{ ctx.font=`${L.uSize}px ${L.fi}`; ctx.textAlign='center'; ctx.fillText(L.unit,cX,L.top+L.uBase); });
+  if(L.uLines){ const b0=L.top+L.cBase+L.uCap*0.35+L.uCap, lh=L.uCap*1.25, n=L.uLines.length, my=b0+(n-1)*lh/2;
+    popAt(ctx,lt-T.unidade,cX,my,()=>{ ctx.font=`${L.uSize}px ${L.fi}`; ctx.textAlign='center'; L.uLines.forEach((w,i)=>ctx.fillText(w,cX,b0+i*lh)); }); }
+  else popAt(ctx,lt-T.unidade,cX,L.top+L.uBase,()=>{ ctx.font=`${L.uSize}px ${L.fi}`; ctx.textAlign='center'; ctx.fillText(L.unit,cX,L.top+L.uBase); });
   ctx.textAlign='left';
   ctx.restore();
   // descrição e preço antigo: pop a partir do centro do bloco
