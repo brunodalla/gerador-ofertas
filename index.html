@@ -2521,11 +2521,14 @@ function renderPaoEstok(ctx,A,T,data){
   if(bt){ let bs=B.max||B.size; setFont(ctx,'AntonX',bs,0); let w=ctx.measureText(bt).width*B.sx; if(w>B.maxW){ bs*=B.maxW/w; setFont(ctx,'AntonX',bs,0); w=B.maxW; }
     ctx.save(); ctx.translate(B.cx,B.base); ctx.scale(B.sx,1); ctx.fillStyle=B.col; ctx.textAlign='center'; ctx.fillText(bt,0,0); ctx.restore(); }
   const e=SLOT_ORDER.map(k=>data.slots[k]).find(x=>x&&x.item); const used={}; SLOT_ORDER.forEach(k=>{ if(data.slots[k]) used[k]='replay'; });
-  if(!e) return {used,bd};
+  if(!e) return {used,bd,hits:HITS};
   const it=e.item, P=F.price, k=PRICESIZE||1; const p=fmtPrice(it.club||it.price||0);
+  const ek=SLOT_ORDER.find(q=>data.slots[q]===e), aj=it.adj||{}, ps=aj.ps||1, px=aj.px||0, py=aj.py||0;   // preço arrastável e com tamanho (como nas outras artes)
   // preço de clube: o balão do clube do Shop Estok de sempre (nome + preço normal na caixa clara, caixa preta do clube)
-  if(it.club&&it.price&&A.lightbox&&A.blackbox){ const C=F.club, sc=C.s*k, bx=C.cx-289*sc/2; const ob=ORANGE_BOXES; ORANGE_BOXES=false;
-    drawClubStack(ctx,A,{...it,name:(it.name||'').toUpperCase()},bx,C.top+76*sc,sc,[0,147],false,NAMESIZE||1,C.bg); ORANGE_BOXES=ob; return {used,bd}; }
+  if(it.club&&it.price&&A.lightbox&&A.blackbox){ const C=F.club, sc=C.s*k*ps, bx=C.cx+px-289*sc/2, top=C.top+py; const ob=ORANGE_BOXES; ORANGE_BOXES=false;
+    drawClubStack(ctx,A,{...it,name:(it.name||'').toUpperCase()},bx,top+76*sc,sc,[0,147],false,NAMESIZE||1,C.bg); ORANGE_BOXES=ob;
+    HITS.push({k:ek,type:'price',x:bx,y:top,w:289*sc,h:423*sc}); return {used,bd,hits:HITS}; }
+  const PC=F.pcenter||[875,850]; ctx.save(); ctx.translate(PC[0]+px,PC[1]+py); ctx.scale(ps,ps); ctx.translate(-PC[0],-PC[1]);
   const unit=(it.club?it.cunit:it.punit)||it.unit||'UND'; const ut=/KG/i.test(unit)?'KG':/100G/i.test(unit)?'100G':'UND';
   ctx.fillStyle='#ffffff'; ctx.textAlign='left';
   setFont(ctx,'Fredoka',P.rs.size*k,P.track); const wRs=ctx.measureText('R$').width;
@@ -2543,7 +2546,10 @@ function renderPaoEstok(ctx,A,T,data){
   for(;;){ setFont(ctx,'Fredoka',ns,N.track); L=[]; let cur=''; for(const w of nm.split(/\s+/)){ const t=cur?cur+' '+w:w; if(ctx.measureText(t).width>N.maxW&&cur){ L.push(cur); cur=w; } else cur=t; } if(cur) L.push(cur); if(L.length<=3||ns<N.size*0.6) break; ns-=1; }
   ctx.textAlign='center'; const ny=N.base+(yb-P.big.base); L.forEach((l,i)=>ctx.fillText(l,N.cx,ny+i*ns*N.lh));
   if(it.club&&it.price){ setFont(ctx,'Fredoka',ns*0.72,N.track); ctx.fillText('NO CLUBE · NORMAL R$ '+it.price.toFixed(2).replace('.',','),N.cx,ny+(L.length-1)*ns*N.lh+ns*1.2); }
-  return {used,bd};
+  ctx.restore();
+  { const x0b=Math.min(x0,N.cx-N.maxW/2), x1b=Math.max(x0+tot,N.cx+N.maxW/2), y0b=top-P.rs.size*k, y1b=ny+(L.length-1)*ns*N.lh+ns*0.3, T2=v=>PC[0]+px+(v-PC[0])*ps, T3=v=>PC[1]+py+(v-PC[1])*ps;
+    HITS.push({k:ek,type:'price',x:T2(x0b),y:T3(y0b),w:(x1b-x0b)*ps,h:(y1b-y0b)*ps}); }
+  return {used,bd,hits:HITS};
 }
 function renderFixed(ctx,A,T,data){
   if(T.fixed.kind==='pizza') return renderPizza(ctx,A,T,data);
