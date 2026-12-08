@@ -33,5 +33,15 @@
     "id": "sabado-b-bigolin",
     "nome": "Sábado B · Bigolin",
     "gerador": "^big_sabado"
+  },
+  {
+    "id": "natal-estok",
+    "nome": "Natal · Shop Estok",
+    "gerador": "^estok_natal"
+  },
+  {
+    "id": "natal-iguatemi",
+    "nome": "Natal · Iguatemi",
+    "gerador": "^igu_natal"
   }
 ]

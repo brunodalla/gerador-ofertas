@@ -78,7 +78,7 @@ function rms(buf,from=0,to=buf.duration,thr=0.01){
 // voices: {intro, fim, ofertas:[{buf, preco}]} (preco = segundos, dentro da fala, em que o preço começa)
 // opts.introVideo / opts.fimVideo: usar o áudio que já vem no vídeo da intro / assinatura (locução, trilha e efeitos)
 export function buildTimeline(model,items,voices,music,opts={}){
-  const tm=model.tempos, tr=model.transicao, fps=model.fps, trFps=tr.fps||fps;
+  const tm=model.tempos, TRS=trsDe(model), fps=model.fps;
   const snap=t=>Math.round(t*fps)/fps;
   const introVideo=!!(opts.introVideo&&model.intro.audio), fimVideo=!!(opts.fimVideo&&model.assina.audio);
   const parts=[]; let t=0;
@@ -104,7 +104,7 @@ export function buildTimeline(model,items,voices,music,opts={}){
   // intro com trilha dentro (Detona): a trilha continua de onde a intro parou. Intro sem trilha: a trilha toca desde o começo, por baixo da intro.
   const introTemTrilha=introVideo&&model.intro.musicaDesde!=null;
   const mStart=introTemTrilha?parts[0].end:0;
-  const songStart=introTemTrilha?(model.intro.musicaDesde+parts[0].end):model.trilha.inicio;
+  const songStart=introTemTrilha?(model.intro.musicaDesde+parts[0].end):(model.trilha||{}).inicio;
   let mus=null;
   if(music&&model.trilha.todoVideo){
     // intro e assinatura sem trilha própria (Baratão): a trilha toca do começo ao fim do vídeo, por baixo de tudo
@@ -137,7 +137,8 @@ export function buildTimeline(model,items,voices,music,opts={}){
   // preço: momento (no tempo do vídeo) em que o locutor fala o preço
   for(const p of parts) if(p.type==='oferta'&&p.voice&&p.voice.preco!=null) p.precoAt=p.voice.at+p.voice.preco;
   // transições: o quadro que cobre a tela cai exatamente no corte entre dois trechos
-  const trans=[]; for(let i=1;i<parts.length;i++){ const st=parts[i].start-tr.cobre/trFps; trans.push({cut:parts[i].start,start:st,audioAt:st+(tr.audioDesloc||0)}); }
+  // com duas transições (Natal: A e B) elas se alternam: A, B, A, B...
+  const trans=[]; for(let i=1;i<parts.length;i++){ const k=(i-1)%TRS.length, tr=TRS[k], st=parts[i].start-tr.cobre/(tr.fps||fps); trans.push({k,cut:parts[i].start,start:st,audioAt:st+(tr.audioDesloc||0)}); }
   return {parts,T,trans,music:mus,frames:Math.round(T*fps),introVideo:introTemTrilha,fimVideo};
 }
 // pedaços da música (tempo da música → tempo do vídeo), cortes sempre no início de compasso
@@ -195,7 +196,7 @@ export async function mixAudio(tl,A,model,{musicDb=0}={}){
     g.gain.setValueAtTime(1,p.start); g.gain.setValueAtTime(1,Math.max(p.start,end-0.015)); g.gain.linearRampToValueAtTime(0,end);
     s.start(p.start,0,end-p.start);
   }
-  if(A.clips.tr) for(const tr of tl.trans) play(A.clips.tr,tr.audioAt);
+  for(const tr of tl.trans){ const b=(A.clipTrs||[])[tr.k||0]; if(b) play(b,tr.audioAt); }
   for(const v of voices) play(v.buf,v.at,vg);
   const out=await oc.startRendering();
   // segurança: se passar de -1 dB, abaixa tudo junto
@@ -591,7 +592,7 @@ export async function loadAssets(base,model,onStep=()=>{}){
   onStep('transição');
   // transição: guarda só os arquivos WebP (comprimidos) e abre cada quadro na hora em que é usado.
   // Abertos todos de uma vez, 30 quadros de 1080x1920 ocupavam ~250 MB na memória.
-  A.trBlobs=await Promise.all([...Array(model.transicao.frames)].map(async(_,i)=>(await fetch(`${base}${model.transicao.pasta}/${String(i).padStart(2,'0')}.webp`)).blob()));
+  A.trSets=await Promise.all(trsDe(model).map(tr=>Promise.all([...Array(tr.frames)].map(async(_,i)=>(await fetch(`${base}${tr.pasta}/${String(i).padStart(2,'0')}.webp`)).blob()))));
   A.trCache=new Map();
   if(model.tag) A.tag=await createImageBitmap(await (await fetch(base+model.tag)).blob());
   // imagens do layout "caixa" (caixa do clube, selo, caixas de limite/observação)
@@ -601,19 +602,22 @@ export async function loadAssets(base,model,onStep=()=>{}){
   await Promise.all([...want].map(async f=>{ A.img[f]=await createImageBitmap(await (await fetch(base+f)).blob()); }));
   onStep('trilha');
   const aud=async f=>f?decodeAudio(await (await fetch(base+f)).arrayBuffer()):null;
-  [A.music,A.clipIntro,A.clipAssina,A.clipTr]=await Promise.all([aud(model.trilha.src),aud(model.intro.audio),aud(model.assina.audio),aud(model.transicao.audio)]);
-  A.clips={intro:A.clipIntro,assina:A.clipAssina,tr:A.clipTr};
+  [A.music,A.clipIntro,A.clipAssina,A.clipTrs]=await Promise.all([aud(model.trilha&&model.trilha.src),aud(model.intro.audio),aud(model.assina.audio),Promise.all(trsDe(model).map(tr=>aud(tr.audio)))]);
+  A.clips={intro:A.clipIntro,assina:A.clipAssina};
   await Promise.all([...Object.values(F),'MontB'].map(f=>document.fonts.load(`40px ${f}`)));
   return A;
 }
 
 // abre os quadros da transição que aparecem no tempo t (e o seguinte) e fecha os que já passaram
+export function trsDe(model){ return model.transicoes||[model.transicao]; }
+function trFrame(model,tr,t){ const T=trsDe(model)[tr.k||0]; return Math.floor((t-tr.start)*(T.fps||model.fps)+1e-6); }
 async function trPrep(A,tl,model,t){
-  const fps=model.transicao.fps||model.fps, need=new Set();
-  for(const tr of tl.trans){ const f=Math.floor((t-tr.start)*fps+1e-6); if(f>=0&&f<A.trBlobs.length){ need.add(f); if(f+1<A.trBlobs.length) need.add(f+1); } }
+  const need=new Map();
+  for(const tr of tl.trans){ const k=tr.k||0, bl=A.trSets[k], f=trFrame(model,tr,t);
+    if(f>=0&&f<bl.length){ need.set(k+':'+f,bl[f]); if(f+1<bl.length) need.set(k+':'+(f+1),bl[f+1]); } }
   for(const [f,b] of A.trCache) if(!need.has(f)){ Promise.resolve(b).then(x=>x&&x.close&&x.close()); A.trCache.delete(f); }
-  for(const f of need) if(!A.trCache.has(f)) A.trCache.set(f,createImageBitmap(A.trBlobs[f]));
-  await Promise.all([...need].map(async f=>{ A.trCache.set(f,await A.trCache.get(f)); }));
+  for(const [f,bl] of need) if(!A.trCache.has(f)) A.trCache.set(f,createImageBitmap(bl));
+  await Promise.all([...need.keys()].map(async f=>{ A.trCache.set(f,await A.trCache.get(f)); }));
 }
 // libera tudo o que um modelo abriu (quadros, imagens, vídeos e áudio) ao trocar de modelo
 export function disposeAssets(A){
@@ -641,8 +645,7 @@ function overlay(ctx,tl,model,A,imgs,datas,t,p){
     drawValidity(ctx,model,p.item.val||datas);
     drawFor(ctx,p.item,imgs[p.idx],L,t-p.start,A,p.precoAt!=null?p.precoAt-p.start:null,model);
   }
-  const trFps=model.transicao.fps||model.fps;
-  for(const tr of tl.trans){ const f=Math.floor((t-tr.start)*trFps+1e-6); const b=A.trCache&&A.trCache.get(f); if(b&&!(b instanceof Promise)) ctx.drawImage(b,0,0,model.w,model.h); }
+  for(const tr of tl.trans){ const f=trFrame(model,tr,t); const b=A.trCache&&A.trCache.get((tr.k||0)+':'+f); if(b&&!(b instanceof Promise)) ctx.drawImage(b,0,0,model.w,model.h); }
 }
 export function resetLayouts(items){ for(const it of items) LCACHE.delete(it); }
 

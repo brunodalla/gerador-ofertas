@@ -1,0 +1,166 @@
+{
+  "id": "natal-estok",
+  "nome": "Natal · Shop Estok",
+  "cliente": "Shop Estok",
+  "fps": 30,
+  "w": 1080,
+  "h": 1920,
+  "layout": "caixa",
+  "intro": {
+    "src": "intro.mp4",
+    "dur": 7.6,
+    "audio": "intro.mp3"
+  },
+  "fundo": {
+    "src": "fundo.mp4",
+    "dur": 5.7667
+  },
+  "assina": {
+    "src": "assina.mp4",
+    "dur": 3.8667,
+    "audio": "assina.mp3"
+  },
+  "trilha": null,
+  "voz": {
+    "nome": "Marcio",
+    "stability": 0.5,
+    "similarity_boost": 0.6,
+    "style": 0,
+    "speed": 1.0,
+    "nivel": 0.21
+  },
+  "textos": {
+    "intro": "Natal Shop Estok! Tudo pra sua ceia com o melhor preço!",
+    "fim": "Natal Shop Estok! Ofertas especiais!",
+    "oferta": "{nome} {preco}{unidade}{clube}",
+    "falaUnidade": false
+  },
+  "tempos": {
+    "introVoz": 0.4,
+    "ofertaVoz": 0.6,
+    "ofertaMin": 3.0,
+    "ofertaFolga": 0.4,
+    "assinaVoz": 0.4,
+    "fimFolga": 0.25
+  },
+  "precoPulo": {
+    "escala": 0.2,
+    "antes": 0.15
+  },
+  "entra": {
+    "produto": 0.46,
+    "copia": 0.2,
+    "nome": 0.42,
+    "preco": 0.46,
+    "limite": 0.67,
+    "limiteTexto": 0.875,
+    "clube": 1.21,
+    "obs": 1.2,
+    "obsTexto": 1.42,
+    "logo": 1.5,
+    "inteiro": 1.67,
+    "centavos": 1.83
+  },
+  "validade": {
+    "linha1": "OFERTAS VÁLIDAS DE {datas}",
+    "linha2": "OU ENQUANTO DURAREM OS ESTOQUES",
+    "cor": "#3a2a20"
+  },
+  "caixa": {
+    "nome": {
+      "cx": 242,
+      "cy": null,
+      "topo": 690,
+      "maxW": 330,
+      "size": 28,
+      "lineH": 34,
+      "font": "MontSB",
+      "cor": "#2b1408"
+    },
+    "preco": {
+      "cx": 242,
+      "abaixo": 72,
+      "big": 70,
+      "small": 30,
+      "maxW": 380,
+      "cor": "#2b1408"
+    },
+    "limite": {
+      "x": 145,
+      "abaixo": 30,
+      "w": 235,
+      "h": 150,
+      "fill": "#ff5e03",
+      "r": 20,
+      "cor": "#ffffff"
+    },
+    "clube": {
+      "x": 470,
+      "y": 640,
+      "w": 485,
+      "h": 400,
+      "img": "caixa_preta.png",
+      "logo": {
+        "img": "clublogo_natal.png",
+        "x": 22,
+        "y": 30,
+        "w": 320,
+        "h": 127
+      },
+      "area": {
+        "x": 10,
+        "y": 160,
+        "w": 440,
+        "h": 210
+      },
+      "cor": "#ffffff"
+    },
+    "obs": {
+      "x": 723,
+      "y": 1050,
+      "w": 235,
+      "h": 150,
+      "fill": "#ff5e03",
+      "r": 20,
+      "cor": "#ffffff"
+    },
+    "produto": {
+      "cx": 540,
+      "topo": 1100,
+      "base": 1700,
+      "maxW": 780,
+      "area": 400000
+    },
+    "semClube": {
+      "cor": "#141210",
+      "nomeCor": "#2b1408",
+      "top": 640
+    }
+  },
+  "transicoes": [
+    {
+      "frames": 103,
+      "fps": 30,
+      "pasta": "trA",
+      "cobre": 32.91,
+      "audio": "transicaoA.mp3",
+      "audioDesloc": 0
+    },
+    {
+      "frames": 57,
+      "fps": 30,
+      "pasta": "trB",
+      "cobre": 23.61,
+      "audio": "transicaoB.mp3",
+      "audioDesloc": 0
+    }
+  ],
+  "transicao": {
+    "frames": 103,
+    "fps": 30,
+    "pasta": "trA",
+    "cobre": 32.91,
+    "audio": "transicaoA.mp3",
+    "audioDesloc": 0
+  }
+}
