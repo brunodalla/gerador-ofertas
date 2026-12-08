@@ -110,13 +110,13 @@
       "img": "caixa_preta.png",
       "logo": {
         "img": "clublogo_natal.png",
-        "x": 22,
+        "x": 82,
         "y": 30,
         "w": 320,
         "h": 127
       },
       "area": {
-        "x": 10,
+        "x": 22,
         "y": 160,
         "w": 440,
         "h": 210
