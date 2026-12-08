@@ -29,6 +29,7 @@ export function nomeFaladoAuto(name){
 export function unidadeFalada(unit,model){
   const u=(unit||'').toUpperCase();
   if(/KG/.test(u)&&!/UND/.test(u)) return ' o quilo';
+  if(/^CADA\b.*100\s*G/.test(u)) return ' cada cem gramas';
   if(/100\s*G/.test(u)) return ' os cem gramas';
   if(model.textos.falaUnidade&&/UN|CADA/.test(u)) return ' a unidade';
   return '';

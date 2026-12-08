@@ -135,7 +135,7 @@ function renderItems(){
     if(it.img){ th.style.backgroundImage=`url(${urlDe(it.img)})`; th.classList.add('has'); }
     const pv=el('canvas',{class:'pv',width:216,height:384,title:'Arraste a foto ou o preço para mover · Ctrl + rodinha muda o tamanho · clique para ver maior',onclick:()=>{ if(pv._arrastou){ pv._arrastou=false; return; } bigPreview(it); }});
     arrastaPrevia(pv,it,()=>renderItems());
-    const upd=(k,v)=>{ it[k]=v; E.resetLayouts([it]); saveJob(); say.textContent='🔊 '+E.fraseOferta({...it,falado:itemFalado(it)},V.model); renderSegs(); drawPreview(it,pv); };
+    const upd=(k,v)=>{ it[k]=v; E.resetLayouts([it]); saveJob(); if(typeof sayIn!=='undefined') sayIn.value=E.fraseOferta({...it,falado:itemFalado(it)},V.model); renderSegs(); drawPreview(it,pv); };
     // tamanho, posição e cópias do produto
     const num=(k,d)=>it[k]==null?d:it[k];
     const rng=(label,k,min,max,step,d,fmt)=>{ const out=el('span',{class:'st'},fmt(num(k,d)));
@@ -158,7 +158,12 @@ function renderItems(){
       rng('Para os lados','tDx',-300,300,5,0,sg),
       el('button',{class:'lnk',title:'Usa este ajuste do preço e do texto em todas as ofertas do vídeo',onclick:()=>{ for(const o of V.job.items){ o.tEsc=it.tEsc; o.tDx=it.tDx; o.tDy=it.tDy; } saveJob(); renderItems(); toast('Ajuste do preço aplicado em todas as ofertas.'); }},'usar em todas'),
       el('button',{class:'lnk',onclick:()=>{ for(const k of ['esc','dx','dy','copias','arranjo','tEsc','tDx','tDy','fa','m18']) delete it[k]; saveJob(); renderItems(); }},'voltar ao padrão'));
-    const say=el('div',{class:'say'},'🔊 '+E.fraseOferta({...it,falado:itemFalado(it)},V.model));
+    // a fala da oferta pode ser editada: vira texto livre (it.fraseLivre); ↺ volta para a fala automática
+    const auto=()=>E.fraseOferta({...it,fraseLivre:'',falado:itemFalado(it)},V.model);
+    const sayIn=el('input',{value:E.fraseOferta({...it,falado:itemFalado(it)},V.model),title:'O que a voz fala nesta oferta. Pode editar; ↺ volta para o automático.',style:'flex:1;min-width:0;background:transparent;border:0;color:inherit;font:inherit;padding:0',
+      onchange:e=>{ const v=e.target.value.trim(); if(!v||v===auto()) delete it.fraseLivre; else it.fraseLivre=v; e.target.value=E.fraseOferta({...it,falado:itemFalado(it)},V.model); sayRst.style.display=it.fraseLivre?'':'none'; saveJob(); renderSegs(); }});
+    const sayRst=el('button',{class:'lnk',title:'Voltar para a fala automática',style:it.fraseLivre?'':'display:none',onclick:()=>{ delete it.fraseLivre; sayIn.value=auto(); sayRst.style.display='none'; saveJob(); renderSegs(); }},'↺ automático');
+    const say=el('div',{class:'say',style:'display:flex;gap:8px;align-items:center'},el('span',{},'🔊'),sayIn,sayRst);
     const fal=el('input',{value:itemFalado(it),title:'Como a voz lê o produto',onchange:e=>{ const v=e.target.value.trim(); it.falado=v; if(v&&v!==E.nomeFaladoAuto(it.name)){ FALADO[E.norm(it.name)]=v; } else delete FALADO[E.norm(it.name)]; LS.set(FALADO_KEY,FALADO); upd('falado',v); }});
     const row=el('div',{class:'it'+(it.on?'':' off')},
       el('input',{type:'checkbox',title:'Entra no vídeo',checked:it.on!==false,onchange:e=>{ it.on=e.target.checked; row.classList.toggle('off',!it.on); saveJob(); renderSegs(); }}),
