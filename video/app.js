@@ -353,7 +353,11 @@ async function elFetch(path,opt={}){
   return r;
 }
 function voiceSettings(){ const c=cfg(), v=V.model.voz; return {stability:c.stab??v.stability,similarity_boost:c.sim??v.similarity_boost,style:c.style??v.style??0,speed:c.speed??v.speed??1,use_speaker_boost:true}; }
+// voz fixa do modelo (voz.id): vale mesmo que não apareça na lista da conta (voz compartilhada de outro workspace).
+// Aplicada uma vez por modelo; depois o Bruno pode trocar no "ElevenLabs…" à vontade.
+function vozDoModelo(){ const z=V.model&&V.model.voz; if(!z||!z.id) return; const c=cfg(); if(c.vozModelo===z.id) return; setCfg({voiceId:z.id,voiceName:z.nome||z.id,vozModelo:z.id}); }
 async function elStatus(){
+  vozDoModelo();
   if(!elKey()){ st('st-el','ElevenLabs não conectado','warn'); return; }
   const c=cfg(); st('st-el',c.voiceName?`Voz: ${c.voiceName}${c.modelName?' · '+c.modelName:''}`:'Escolha a voz em "ElevenLabs…"',c.voiceId?'ok':'warn');
 }
@@ -365,6 +369,7 @@ async function elConnect(){
     const voices=(vs.voices||[]).sort((a,b)=>a.name.localeCompare(b.name));
     const models=(ms||[]).filter(m=>m.can_do_text_to_speech!==false);
     const c=cfg();
+    const zm=V.model.voz||{}; if(zm.id&&!voices.some(v=>v.voice_id===zm.id)) voices.unshift({voice_id:zm.id,name:zm.nome||zm.id,category:'do modelo'});
     const sv=$('#el-voice'); sv.innerHTML=''; for(const v of voices) sv.append(el('option',{value:v.voice_id},v.name+(v.category?` (${v.category})`:'')));
     const want=c.voiceId||(voices.find(v=>E.norm(v.name).includes(E.norm(V.model.voz.nome)))||{}).voice_id; if(want) sv.value=want;
     const sm=$('#el-model'); sm.innerHTML=''; for(const m of models) sm.append(el('option',{value:m.model_id},`${m.name} (${m.model_id})`));
