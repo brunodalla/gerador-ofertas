@@ -855,9 +855,11 @@ async function readDocLines(buf,name){
   return out;
 }
 const PRICE_RX=/(?:R\$\s*)?(\d{1,4}(?:[.,]\d{2}))(?!\d)/g;
+// v145: "R$ 14,99 → R$ 13,99" (seta: preço normal → preço do clube) vira "14,99 CLUBE 13,99" quando o segundo é menor
+function arrowClub(t){ return String(t||'').replace(/(\d{1,4})[.,](\d{2})(\s*\/\s*(?:KG|UND?|UNID))?\s*(?:→|->|=>|⇒|➡\uFE0F?|➔|➜|⟶|>>)\s*(?:R\$\s*)?(\d{1,4})[.,](\d{2})/gi,(m,a,b,u,c,d)=>(+(c+'.'+d)<+(a+'.'+b))?`${a},${b}${u||''} CLUBE ${c},${d}`:m); }
 function parseItemLine(line){
-  let t=line.replace(/^[\s•\-–—*·]+/,'').replace(/\s+/g,' ').trim();
-  const hl=/★|\bDESTAQUE\b/i.test(t); t=t.replace(/★/g,'').replace(/\.?\s*DESTAQUE(:[^.]*)?\.?\s*$/i,'').trim();
+  let t=arrowClub(line).replace(/^[\s•\-–—*·]+/,'').replace(/\s+/g,' ').trim();
+  const hl=/★|⭐|\bDESTAQUE\b/i.test(t); t=t.replace(/[★⭐]\uFE0F?/g,'').replace(/^[\s•\-–—*·]+/,'').replace(/\.?\s*DESTAQUE(:[^.]*)?\.?\s*$/i,'').trim();
   const notes=[]; const limTxt=a=>{ const n=/(\d+)\s*(KG|GR?\b|UN|UND|UNID\w*|PCT|PAC\w*|CX|CAIXA\w*|FD|FARDO\w*|DZ|D[UÚ]ZIA\w*|LITROS?|LT|L\b)?/i.exec(a); if(!n) return a.toUpperCase(); const u=limUnit(n[2],'UN'); return `LIMITE DE ${n[1]}${u} POR CLIENTE`; };
   t=t.replace(/\(\s*(LIMITE[^)]*)\)/ig,(m,a)=>{ notes.push(limTxt(a)); return ''; });
   t=t.replace(/[-–—,;]?\s*\bLIMITE\s*(?:DE\s*)?(\d+\s*(?:KG|GR?|UN|UND|UNID\w*|PCT|PAC\w*|CX|CAIXA\w*|FD|FARDO\w*|DZ|D[UÚ]ZIA\w*|LITROS?|LT?)?\b)(\s*POR\s+CL\w*)?/ig,(m,a)=>{ notes.push(limTxt(a)); return ''; });
@@ -3254,7 +3256,7 @@ const CK_PRICE=/(?:R\$\s*)?(?<![\d.,/])(\d{1,4}(?:\.\d{3})?[.,]\d{2})(?![\d.,]?\
 const CK_HDR=/V[AÁ]LID|\bOFERTAS?\s+(V[AÁ]LID|DE|DO|DA)\b|TABLOIDE|ENCARTE|FOLHETO|\b(SEGUNDA|TER[CÇ]A|QUARTA|QUINTA|SEXTA|S[AÁ]BADO|DOMINGO)(-FEIRA)?\b.*\b\d{1,2}[./](0?[1-9]|1[0-2])(?![\d])/i;
 function ckPrices(t){ const out=[]; CK_PRICE.lastIndex=0; let m; while((m=CK_PRICE.exec(t))){ const v=parsePrice(m[1].replace(/\.(\d{3})[.,]/,'$1,')); if(v!=null&&v>0) out.push({v,i:m.index,len:m[0].length}); } return out; }
 // "5.99/$4.99" e "5,99 / 4,99" -> dois preços
-function ckPre(t){ return String(t||'').replace(/\.{3,}|…+|_{3,}/g,' ').replace(/(\d{1,4})[.,](\d{2})\s*\/\s*(R?\$)?\s*(\d{1,4})[.,](\d{2})(?!\d)/g,'$1,$2 CLUBE $4,$5').replace(/\s+/g,' ').trim(); }
+function ckPre(t){ return arrowClub(t).replace(/\.{3,}|…+|_{3,}/g,' ').replace(/(\d{1,4})[.,](\d{2})\s*\/\s*(R?\$)?\s*(\d{1,4})[.,](\d{2})(?!\d)/g,'$1,$2 CLUBE $4,$5').replace(/\s+/g,' ').trim(); }
 // informações extras que precisam aparecer na arte
 const CK_EXTRA=[
   {k:'limite',rx:/\bLIMITE\b[^|;]*/i,has:(it)=>/LIMITE/i.test(ckItemText(it))},
@@ -3297,7 +3299,7 @@ function ckEntries(lines){
     else desc=t.slice(0,pr[0].i); desc=desc.replace(/R\$\s*$/,'').replace(/[★*]/g,'').replace(/[—–\-|:]+\s*$/,'').replace(/\.?\s*\bDESTAQUE\b.*$/i,'').trim();
     if(!desc||!/[A-Za-zÀ-ú]{3}/.test(desc)){ return; }
     const rest=t.includes(' | ')?t.split(' | ').filter(c=>c!==desc).join(' | '):t.slice(pr[0].i);
-    last={i,text:String(raw).replace(/\s+/g,' ').trim(),desc,prices:[...new Set(pr.map(p=>p.v))],hl:/★|\bDESTAQUE\b/i.test(t.replace(/\bDAR\s+DESTAQUE\s+(NO|NA|AO|À|A)\b[^|]*/gi,'')),club:/CLUBE|CLUB\b/i.test(t),extra:[rest]}; E.push(last);
+    last={i,text:String(raw).replace(/\s+/g,' ').trim(),desc,prices:[...new Set(pr.map(p=>p.v))],hl:/★|⭐|\bDESTAQUE\b/i.test(t.replace(/\bDAR\s+DESTAQUE\s+(NO|NA|AO|À|A)\b[^|]*/gi,'')),club:/CLUBE|CLUB\b/i.test(t),extra:[rest]}; E.push(last);
   });
   return E;
 }
