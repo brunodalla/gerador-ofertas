@@ -125,6 +125,11 @@ dialog h3{font-size:16px}
 .cand:hover{border-color:var(--or)} .cand canvas{width:100%;aspect-ratio:1;background:repeating-conic-gradient(#2a2b2f 0 25%,#232428 0 50%) 0 0/12px 12px;border-radius:8px} .cand small{color:var(--mut);font-size:10.5px}
 .empty{color:var(--mut)}
 #newimg{max-width:1000px}
+#newimg .modes button.fix{border-style:dashed} #newimg .modes button:disabled{opacity:.45;cursor:default}
+#cutfix{max-width:96vw;width:96vw} .cfh{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:baseline;flex-wrap:wrap} .cfh span{color:var(--mut);font-size:12.5px}
+.cf-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 16px;font-size:13px;color:var(--mut)} .cf-tools label{display:flex;gap:6px;align-items:center} .cf-tools label[hidden]{display:none} .cf-tools input[type=range]{width:130px;accent-color:var(--or)}
+.cf-tools button{border:1px solid var(--line2);background:var(--card2);color:var(--ink);border-radius:99px;padding:6px 13px;font:inherit;cursor:pointer} .cf-tools button.on{background:var(--or);border-color:var(--or);color:#fff}
+.cf-box{height:66vh;margin:0 16px;border-radius:10px;overflow:hidden;background:#111} #cf-cv{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair} .cf-foot{padding:10px 16px 14px}
 #newimg .bc{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin:8px 0 2px;font-size:13px;color:var(--mut)} #newimg .bc label{display:flex;gap:8px;align-items:center} #newimg .bc input{width:150px;accent-color:var(--or)} #newimg .bc span{min-width:28px;color:var(--ink)}
 .nih{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:baseline} .nih span{color:var(--mut);font-size:12.5px}
 .nib{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:14px 16px}
@@ -330,16 +335,22 @@ body.bankmode main{display:none} body.bankmode #bankview{display:block}
   <div class="nib">
     <figure><canvas id="ni-a" width="300" height="300"></canvas><figcaption>Original</figcaption></figure>
     <figure><canvas id="ni-b" width="300" height="300"></canvas><figcaption>Na arte</figcaption></figure>
-    <figure class="chk"><canvas id="ni-c" width="300" height="300"></canvas><figcaption>Recorte</figcaption></figure>
+    <figure class="chk"><canvas id="ni-c" width="300" height="300" title="Clique para corrigir à mão" style="cursor:pointer"></canvas><figcaption>Recorte (clique para corrigir à mão)</figcaption></figure>
   </div>
   <div class="nic">
-    <div class="modes"><button data-m="branco">Só fundo branco</button><button data-m="ia">Remover fundo com IA</button><button data-m="orig">Manter como está</button>
+    <div class="modes"><button data-m="branco">Só fundo branco</button><button data-m="ia">Remover fundo com IA</button><button data-m="orig">Manter como está</button><button id="ni-fix" class="fix" disabled title="Pincel para apagar ou trazer de volta partes do produto">✎ Corrigir à mão</button>
     <label class="sharp"><input type="checkbox" id="ni-sharp"> Melhorar nitidez</label></div>
     <div class="bc"><label>Brilho <input type="range" id="ni-bri" min="-60" max="60" step="1" value="0"><span id="ni-briv">0</span></label><label>Contraste <input type="range" id="ni-con" min="-60" max="60" step="1" value="0"><span id="ni-conv">0</span></label><button class="lnk" id="ni-bcr" title="Voltar brilho e contraste ao original">↺</button></div>
     <div id="ni-st" class="st"></div>
     <label class="nm2">Salvar no banco com o nome<input id="ni-name"></label>
     <div class="nia"><button class="btn" id="ni-ps" title="Manda a foto original para o Photoshop recortar com o 'Remover plano de fundo' dele">Recortar no Photoshop</button><span style="flex:1"></span><button class="btn" id="ni-cancel">Cancelar</button><button class="btn pri" id="ni-save" disabled>Salvar no banco e usar</button></div>
   </div></dialog>
+<dialog id="cutfix"><div class="cfh"><b>Corrigir o recorte à mão</b><span>Pinte para trazer de volta o que sumiu ou para apagar o que sobrou. Roda do mouse = zoom · botão direito (ou espaço) arrastando = mover · Ctrl+Z = desfazer · [ e ] = tamanho do pincel.</span></div>
+ <div class="cf-tools"><button data-t="rest">🖌 Restaurar (pincel)</button><button data-t="era">🧽 Apagar (pincel)</button><button data-t="arest">✚ Restaurar área (clique)</button><button data-t="aera">✖ Apagar área (clique)</button>
+  <label id="cf-szl">Tamanho <input type="range" id="cf-sz" min="2" max="120" value="24"></label><label id="cf-toll" hidden title="Quanto a cor pode variar do ponto clicado">Cores parecidas até <input type="range" id="cf-tol" min="4" max="60" value="14"></label>
+  <span style="flex:1"></span><label>Fundo <select id="cf-bg"><option value="xadrez">xadrez</option><option value="#fe8800">laranja</option><option value="#ffffff">branco</option><option value="#000000">preto</option></select></label><label><input type="checkbox" id="cf-ghost"> mostrar a foto original clarinha</label></div>
+ <div class="cf-box"><canvas id="cf-cv"></canvas></div>
+ <div class="nia cf-foot"><button class="btn" id="cf-undo" disabled>↶ Desfazer</button><button class="btn" id="cf-fit">Ver inteira</button><button class="lnk" id="cf-all">trazer a foto inteira de volta</button><span style="flex:1"></span><button class="btn" id="cf-cancel">Cancelar</button><button class="btn pri" id="cf-ok">Usar este recorte</button></div></dialog>
 <dialog id="changes"><div style="padding:16px 18px;width:min(760px,92vw)"><h3 style="margin:0 0 6px">Alterações do cliente</h3><div class="st">Cole aqui o que o cliente mandou (WhatsApp, e-mail, Word). Confira o que o app entendeu e desmarque o que não quiser aplicar. O que ele não conseguir fazer sozinho fica marcado no produto como "a fazer".</div>
 <textarea id="chg-text" rows="7" style="width:100%;margin:10px 0;font:14px/1.4 inherit" placeholder="ALTERAÇÃO DETONA PREÇO&#10;Substituir presunto por APRESUNTADO COZIDO PERDIGÃO (FATIADO) 200G.........4,99&#10;Preço chopp 12,99"></textarea>
 <div id="chg-list" class="chglist"></div><div class="nia"><button class="btn" id="chg-cancel">Cancelar</button><button class="btn pri" id="chg-apply">Aplicar marcadas</button></div></div></dialog>
@@ -2779,10 +2790,10 @@ function applyBC(){ if(!NI||!NI.cut) return; const b=+$('#ni-bri').value, c=+$('
   NI.out=bcCanvas(NI.cut,b,c); drawPreview($('#ni-b'),NI.out,'#fe8800'); drawPreview($('#ni-c'),NI.out,null); }
 async function runRemoval(mode){
   if(!NI) return; NI.mode=mode; const my=NI;
-  document.querySelectorAll('#newimg .modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
-  $('#ni-save').disabled=true; const st=$('#ni-st');
+  document.querySelectorAll('#newimg .modes button[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
+  $('#ni-save').disabled=true; $('#ni-fix').disabled=true; const st=$('#ni-st');
   try{
-    let canvas;
+    let raw;
     if(mode==='ia'){
       st.textContent='Carregando a IA de recorte… (só demora na primeira vez)';
       const lib=await loadBgLib();
@@ -2790,18 +2801,107 @@ async function runRemoval(mode){
       st.textContent='Removendo o fundo com IA…';
       const out=await rm(my.blob,{model:'isnet_fp16',output:{format:'image/png'},progress:(k,c,t)=>{ if(t) st.textContent=`Baixando a IA de recorte: ${Math.round(c/t*100)}%`; }});
       st.textContent='Ajustando o recorte…';
-      canvas=trimCanvas(refineCut(my.src,await createImageBitmap(out)),1200);
+      raw=refineCut(my.src,await createImageBitmap(out));
     } else if(mode==='branco'){
-      st.textContent='Removendo o fundo branco…'; canvas=trimCanvas(removeWhiteBg(my.src),1200);
-    } else { canvas=trimCanvas(my.src,1200); }
-    if($('#ni-sharp').checked) canvas=enhance(canvas);
+      st.textContent='Removendo o fundo branco…'; raw=removeWhiteBg(my.src);
+    } else { raw=document.createElement('canvas'); raw.width=my.src.width; raw.height=my.src.height; raw.getContext('2d').drawImage(my.src,0,0); }
     if(NI!==my) return;
-    NI.cut=canvas; applyBC();
-    st.textContent= mode==='ia'?'Pronto. Confira o recorte nos dois fundos.':mode==='branco'?'Pronto (só o fundo branco). Se sobrar fundo, use "Remover fundo com IA" ou "Recortar no Photoshop".':'Pronto.'; $('#ni-save').disabled=false;
+    NI.raw=raw; NI.edited=false; niFinish();
+    st.textContent= mode==='ia'?'Pronto. Confira o recorte nos dois fundos. Se faltar ou sobrar alguma parte, use "✎ Corrigir à mão".':mode==='branco'?'Pronto (só o fundo branco). Se faltar ou sobrar alguma parte, use "✎ Corrigir à mão" ou "Remover fundo com IA".':'Pronto.';
   }catch(e){
     console.error(e);
     st.textContent= mode==='ia'?'Não consegui usar a IA ('+e.message+'). Tente "Só fundo branco" ou verifique a internet.':'Erro: '+e.message;
   }
+}
+// recorte (sem aparar) -> aparado, nitidez opcional, brilho/contraste
+function niFinish(){ if(!NI||!NI.raw) return; let canvas=trimCanvas(NI.raw,1200); if($('#ni-sharp').checked) canvas=enhance(canvas);
+  NI.cut=canvas; applyBC(); $('#ni-save').disabled=false; $('#ni-fix').disabled=false; }
+// ---------- v147: "Corrigir à mão" — pincel apagar/restaurar e clique para apagar/restaurar uma área ----------
+// Trabalha no recorte sem aparar (NI.raw) com a foto original do mesmo tamanho por baixo (NI.ref).
+let CF=null;
+function cfOpen(){
+  if(!NI||!NI.raw){ toast('Espere o recorte terminar.'); return; }
+  const raw=NI.raw, W=raw.width, H=raw.height;
+  const ref=document.createElement('canvas'); ref.width=W; ref.height=H; const rx=ref.getContext('2d',{willReadFrequently:true}); rx.imageSmoothingQuality='high'; rx.drawImage(NI.src,0,0,W,H);
+  const work=document.createElement('canvas'); work.width=W; work.height=H; const wx=work.getContext('2d',{willReadFrequently:true}); wx.drawImage(raw,0,0);
+  CF={W,H,work,wx,img:wx.getImageData(0,0,W,H),ref:rx.getImageData(0,0,W,H),refC:ref,undo:[],tool:CF?CF.tool:'rest',z:1,ox:0,oy:0,down:false,last:null,mx:-1,my:-1};
+  const d=$('#cutfix'); d.showModal(); cfTool(CF.tool); requestAnimationFrame(()=>{ cfFit(); });
+}
+function cfFit(){ if(!CF) return; const cv=$('#cf-cv'), box=cv.parentElement; cv.width=box.clientWidth; cv.height=box.clientHeight;
+  CF.z=Math.min(cv.width/CF.W,cv.height/CF.H)*0.94; CF.ox=(cv.width-CF.W*CF.z)/2; CF.oy=(cv.height-CF.H*CF.z)/2; cfDraw(); }
+function cfTool(t){ if(!CF) return; CF.tool=t; document.querySelectorAll('#cutfix .cf-tools button[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  const area=t==='arest'||t==='aera'; $('#cf-ghost').checked=t==='rest'||t==='arest'; $('#cf-szl').hidden=area; $('#cf-toll').hidden=!area; cfDraw(); }
+function cfDraw(){
+  if(!CF) return; const cv=$('#cf-cv'), x=cv.getContext('2d'); const bg=$('#cf-bg').value;
+  x.setTransform(1,0,0,1,0,0); x.clearRect(0,0,cv.width,cv.height);
+  if(bg==='xadrez'){ const s=14; for(let yy=0;yy<cv.height;yy+=s) for(let xx=0;xx<cv.width;xx+=s){ x.fillStyle=((xx+yy)/s)%2?'#2a2b2f':'#3a3b40'; x.fillRect(xx,yy,s,s); } }
+  else { x.fillStyle=bg; x.fillRect(0,0,cv.width,cv.height); }
+  x.setTransform(CF.z,0,0,CF.z,CF.ox,CF.oy); x.imageSmoothingEnabled=CF.z<2;
+  if($('#cf-ghost').checked){ x.globalAlpha=0.3; x.drawImage(CF.refC,0,0); x.globalAlpha=1; }
+  x.drawImage(CF.work,0,0); x.setTransform(1,0,0,1,0,0);
+  if(CF.mx>=0&&(CF.tool==='rest'||CF.tool==='era')){ const r=+$('#cf-sz').value/2*CF.z*Math.max(CF.W,CF.H)/600; x.beginPath(); x.arc(CF.mx,CF.my,Math.max(2,r),0,7); x.strokeStyle='#fff'; x.lineWidth=1.5; x.stroke(); x.beginPath(); x.arc(CF.mx,CF.my,Math.max(2,r)+1.5,0,7); x.strokeStyle='#000'; x.lineWidth=1; x.stroke(); }
+}
+function cfPush(){ CF.undo.push(new ImageData(new Uint8ClampedArray(CF.img.data),CF.W,CF.H)); if(CF.undo.length>20) CF.undo.shift(); $('#cf-undo').disabled=false; }
+function cfUndo(){ if(!CF||!CF.undo.length) return; CF.img=CF.undo.pop(); CF.wx.putImageData(CF.img,0,0); $('#cf-undo').disabled=!CF.undo.length; cfDraw(); }
+function cfPt(e){ const r=$('#cf-cv').getBoundingClientRect(); const sx=$('#cf-cv').width/r.width; const mx=(e.clientX-r.left)*sx, my=(e.clientY-r.top)*sx; return {mx,my,x:(mx-CF.ox)/CF.z,y:(my-CF.oy)/CF.z}; }
+// pincel macio: restaurar copia a foto original por cima; apagar tira
+function cfDab(px,py){
+  const {W,H}=CF, d=CF.img.data, s=CF.ref.data, rest=CF.tool==='rest';
+  const R=Math.max(1,+$('#cf-sz').value/2*Math.max(W,H)/600), hard=0.55;
+  const x0=Math.max(0,Math.floor(px-R-1)), x1=Math.min(W-1,Math.ceil(px+R+1)), y0=Math.max(0,Math.floor(py-R-1)), y1=Math.min(H-1,Math.ceil(py+R+1));
+  for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++){ const dd=Math.hypot(x+0.5-px,y+0.5-py)/R; if(dd>=1) continue;
+    let a=dd<=hard?1:1-(dd-hard)/(1-hard); a=a*a*(3-2*a); const i=(y*W+x)*4;
+    if(rest){ const na=Math.max(d[i+3],Math.round(255*a)); if(na>d[i+3]){ const t=d[i+3]?Math.min(1,a):1; d[i]+= (s[i]-d[i])*t; d[i+1]+=(s[i+1]-d[i+1])*t; d[i+2]+=(s[i+2]-d[i+2])*t; d[i+3]=na; } }
+    else d[i+3]=Math.min(d[i+3],Math.round(255*(1-a))); }
+  CF.wx.putImageData(CF.img,0,0,x0,y0,x1-x0+1,y1-y0+1);
+}
+function cfStroke(p){ const l=CF.last; if(!l){ cfDab(p.x,p.y); } else { const R=Math.max(1,+$('#cf-sz').value/2*Math.max(CF.W,CF.H)/600), dist=Math.hypot(p.x-l.x,p.y-l.y), n=Math.max(1,Math.ceil(dist/(R*0.3)));
+    for(let k=1;k<=n;k++) cfDab(l.x+(p.x-l.x)*k/n,l.y+(p.y-l.y)*k/n); } CF.last=p; }
+// clique numa área: pega a região ligada, de cor parecida com o ponto clicado (na foto original)
+function cfArea(px,py){
+  const {W,H}=CF, N=W*H, d=CF.img.data, s=CF.ref.data, rest=CF.tool==='arest'; px=Math.floor(px); py=Math.floor(py);
+  if(px<0||py<0||px>=W||py>=H) return; const p0=py*W+px, T=+$('#cf-tol').value;
+  const c0=[s[p0*4],s[p0*4+1],s[p0*4+2]];
+  const ok=p=>{ const i=p*4; if(rest?d[i+3]>=250:d[i+3]<=5) return false; return Math.abs(s[i]-c0[0])<=T&&Math.abs(s[i+1]-c0[1])<=T&&Math.abs(s[i+2]-c0[2])<=T; };
+  if(!ok(p0)){ toast(rest?'Essa parte já aparece no recorte.':'Essa parte já está apagada.'); return; }
+  cfPush(); const m=new Uint8Array(N), q=new Int32Array(N); let qh=0, qt=0; m[p0]=1; q[qt++]=p0;
+  while(qh<qt){ const p=q[qh++], x=p%W; for(const o of [x>0?p-1:-1,x<W-1?p+1:-1,p>=W?p-W:-1,p<N-W?p+W:-1]) if(o>=0&&!m[o]&&ok(o)){ m[o]=1; q[qt++]=o; } }
+  // fecha furinhos (texto miúdo dentro do rótulo) e alisa a beirada em 1 px
+  const k=Math.max(1,Math.round(Math.max(W,H)/700));
+  let g=m; for(let t=0;t<k;t++){ const b=new Uint8Array(g); for(let p=0;p<N;p++) if(g[p]){ const x=p%W; if(x>0) b[p-1]=1; if(x<W-1) b[p+1]=1; if(p>=W) b[p-W]=1; if(p<N-W) b[p+W]=1; } g=b; }
+  for(let t=0;t<k;t++){ const b=new Uint8Array(g); for(let p=0;p<N;p++) if(g[p]){ const x=p%W; if((x>0&&!g[p-1])||(x<W-1&&!g[p+1])||(p>=W&&!g[p-W])||(p<N-W&&!g[p+W])) b[p]=0; } g=b; }
+  for(let p=0;p<N;p++) if(g[p]&&!m[p]) m[p]=1;   // só acrescenta (fecha buracos)
+  for(let p=0;p<N;p++){ if(!m[p]) continue; const x=p%W, i=p*4; const edge=(x>0&&!m[p-1])||(x<W-1&&!m[p+1])||(p>=W&&!m[p-W])||(p<N-W&&!m[p+W]);
+    if(rest){ const na=edge?Math.max(d[i+3],170):255; if(na>d[i+3]){ d[i]=s[i]; d[i+1]=s[i+1]; d[i+2]=s[i+2]; d[i+3]=na; } }
+    else d[i+3]=edge?Math.min(d[i+3],85):0; }
+  CF.wx.putImageData(CF.img,0,0); cfDraw();
+}
+function cfDone(){ if(!CF||!NI) { $('#cutfix').close(); return; } NI.raw=CF.work; NI.edited=true; $('#cutfix').close(); CF=null; niFinish(); $('#ni-st').textContent='Pronto (corrigido à mão). Confira nos dois fundos.'; }
+function cfInit(){
+  const cv=$('#cf-cv'); let pan=null;
+  document.querySelectorAll('#cutfix .cf-tools button[data-t]').forEach(b=>b.onclick=()=>cfTool(b.dataset.t));
+  $('#cf-undo').onclick=cfUndo; $('#cf-fit').onclick=cfFit; $('#cf-bg').onchange=cfDraw; $('#cf-ghost').onchange=cfDraw;
+  $('#cf-ok').onclick=cfDone; $('#cf-cancel').onclick=()=>{ $('#cutfix').close(); CF=null; };
+  $('#cf-all').onclick=()=>{ if(!CF) return; cfPush(); const d=CF.img.data, s=CF.ref.data; for(let i=0;i<d.length;i+=4){ d[i]=s[i]; d[i+1]=s[i+1]; d[i+2]=s[i+2]; d[i+3]=255; } CF.wx.putImageData(CF.img,0,0); cfDraw(); };
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+  cv.addEventListener('pointerdown',e=>{ if(!CF) return; cv.setPointerCapture(e.pointerId); const p=cfPt(e);
+    if(e.button===1||e.button===2||e.altKey||CF.space){ pan={x:e.clientX,y:e.clientY,ox:CF.ox,oy:CF.oy}; return; }
+    if(CF.tool==='arest'||CF.tool==='aera'){ cfArea(p.x,p.y); return; }
+    cfPush(); CF.down=true; CF.last=null; cfStroke(p); cfDraw(); });
+  cv.addEventListener('pointermove',e=>{ if(!CF) return; const p=cfPt(e); CF.mx=p.mx; CF.my=p.my;
+    if(pan){ const r=cv.getBoundingClientRect(), sx=cv.width/r.width; CF.ox=pan.ox+(e.clientX-pan.x)*sx; CF.oy=pan.oy+(e.clientY-pan.y)*sx; cfDraw(); return; }
+    if(CF.down) cfStroke(p); cfDraw(); });
+  const up=()=>{ pan=null; if(CF){ CF.down=false; CF.last=null; } };
+  cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+  cv.addEventListener('pointerleave',()=>{ if(CF){ CF.mx=-1; cfDraw(); } });
+  cv.addEventListener('wheel',e=>{ if(!CF) return; e.preventDefault(); const p=cfPt(e); const f=Math.exp(-e.deltaY*0.0015); const z=Math.max(0.05,Math.min(40,CF.z*f));
+    CF.ox=p.mx-(p.mx-CF.ox)*z/CF.z; CF.oy=p.my-(p.my-CF.oy)*z/CF.z; CF.z=z; cfDraw(); },{passive:false});
+  $('#cutfix').addEventListener('keydown',e=>{ if(!CF) return; if(e.key===' '){ CF.space=true; e.preventDefault(); }
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){ e.preventDefault(); cfUndo(); }
+    if(e.key==='['||e.key===']'){ const s=$('#cf-sz'); s.value=+s.value+(e.key===']'?4:-4); cfDraw(); } });
+  $('#cutfix').addEventListener('keyup',e=>{ if(CF&&e.key===' ') CF.space=false; });
+  $('#cf-sz').oninput=cfDraw;
+  window.addEventListener('resize',()=>{ if(CF&&$('#cutfix').open) cfFit(); });
 }
 
 // The AI sometimes eats white/light parts of the product (white cans, labels) when the photo has a plain
@@ -2819,10 +2919,7 @@ function refineCut(src,cut){
   const med=k=>{ const v=bp.map(p=>S[p*4+k]).sort((a,b)=>a-b); return v[v.length>>1]; }; const bg=[med(0),med(1),med(2)];
   const dist=p=>Math.abs(S[p*4]-bg[0])+Math.abs(S[p*4+1]-bg[1])+Math.abs(S[p*4+2]-bg[2]);
   const near=bp.filter(p=>dist(p)<40).length/bp.length; if(near<0.85) return cut;
-  const T=36, seen=new Uint8Array(W*H), q=new Int32Array(W*H); let qh=0, qt=0;
-  const push=p=>{ if(!seen[p]&&dist(p)<T&&S[p*4+3]>0){ seen[p]=1; q[qt++]=p; } };
-  for(let i=0;i<W;i++){ push(i); push((H-1)*W+i); } for(let j=0;j<H;j++){ push(j*W); push(j*W+W-1); }
-  while(qh<qt){ const p=q[qh++], px=p%W; if(px>0) push(p-1); if(px<W-1) push(p+1); if(p>=W) push(p-W); if(p<W*(H-1)) push(p+W); }
+  const seen=whiteBgMask(S,W,H,1), q=new Int32Array(W*H); let qh=0, qt=0;   // v147: mesmo fundo branco esperto
   // shadows: grey areas the AI already removed, connected to the background, are background too
   const sat=p=>Math.max(S[p*4],S[p*4+1],S[p*4+2])-Math.min(S[p*4],S[p*4+1],S[p*4+2]);
   const sh=new Uint8Array(W*H); qh=0; qt=0;
@@ -2839,6 +2936,51 @@ function refineCut(src,cut){
     if(n) C[p*4+3]=Math.min(C[p*4+3],200); }
   x.putImageData(out,0,0); return c;
 }
+// v147: fundo branco "esperto". 1) acha a cor exata do fundo e o chiado dele pela borda da foto; 2) apaga só o que é
+// quase igual a ela e encosta na borda (um rótulo branco-gelo que toca o fundo não vaza mais); frestas estreitas
+// bloqueiam o vazamento; 3) sombras claras ligadas ao fundo saem, mas áreas claras cercadas pelo produto (rótulo) ficam.
+function whiteBgMask(d,W,H,u){
+  const N=W*H, bg=new Uint8Array(N), q=new Int32Array(N); let qh=0, qt=0;
+  const sat=i=>Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2]);
+  const bp=[]; const stp=Math.max(1,Math.floor((W+H)/1600));
+  for(let i=0;i<W;i+=stp) bp.push(i,(H-1)*W+i); for(let y=0;y<H;y+=stp) bp.push(y*W,y*W+W-1);
+  const op=bp.filter(p=>d[p*4+3]>=8), lt=op.filter(p=>{ const i=p*4; return d[i]>200&&d[i+1]>200&&d[i+2]>200&&sat(i)<24; });
+  let bc=[255,255,255], tol=10;
+  if(lt.length>=Math.max(8,op.length*0.3)){
+    const med=a=>{ a.sort((x,y)=>x-y); return a[a.length>>1]; };
+    bc=[0,1,2].map(k=>med(lt.map(p=>d[p*4+k])));
+    const dev=med(lt.map(p=>{ const i=p*4; return Math.max(Math.abs(d[i]-bc[0]),Math.abs(d[i+1]-bc[1]),Math.abs(d[i+2]-bc[2])); }));
+    tol=Math.max(8,Math.min(24,Math.round(dev*3)+7));
+  }
+  const strict=p=>{ const i=p*4; return d[i+3]<8||(Math.abs(d[i]-bc[0])<=tol&&Math.abs(d[i+1]-bc[1])<=tol&&Math.abs(d[i+2]-bc[2])<=tol&&sat(i)<18); };
+  const lo=[0,1,2].map(k=>Math.min(232,bc[k]-tol-12));
+  const loose=p=>{ const i=p*4; return d[i+3]<8||(d[i]>lo[0]&&d[i+1]>lo[1]&&d[i+2]>lo[2]&&sat(i)<18); };
+  // candidatos (estrito); encolhe r px para fechar frestas, inunda a partir da borda e devolve os r px
+  const cand=new Uint8Array(N); for(let p=0;p<N;p++) cand[p]=strict(p)?1:0;
+  const r=Math.max(1,Math.round(1.2*u));
+  let er=cand; for(let t=0;t<r;t++){ const b=new Uint8Array(er); for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const p=y*W+x; if(!er[p]) continue;
+      if((x>0&&!er[p-1])||(x<W-1&&!er[p+1])||(y>0&&!er[p-W])||(y<H-1&&!er[p+W])) b[p]=0; } er=b; }
+  const push=p=>{ if(!bg[p]&&er[p]){ bg[p]=1; q[qt++]=p; } };
+  for(let i=0;i<W;i++){ push(i); push((H-1)*W+i); } for(let y=0;y<H;y++){ push(y*W); push(y*W+W-1); }
+  while(qh<qt){ const p=q[qh++], px=p%W; if(px>0) push(p-1); if(px<W-1) push(p+1); if(p>=W) push(p-W); if(p<N-W) push(p+W); }
+  if(!qt){ // nada de fundo grosso: tenta sem o bloqueio (fundo é só uma faixa fina)
+    for(let i=0;i<W;i++){ if(cand[i]&&!bg[i]){bg[i]=1;q[qt++]=i;} const j=(H-1)*W+i; if(cand[j]&&!bg[j]){bg[j]=1;q[qt++]=j;} }
+    for(let y=0;y<H;y++){ const a=y*W, b2=y*W+W-1; if(cand[a]&&!bg[a]){bg[a]=1;q[qt++]=a;} if(cand[b2]&&!bg[b2]){bg[b2]=1;q[qt++]=b2;} }
+    while(qh<qt){ const p=q[qh++], px=p%W; for(const o of [px>0?p-1:-1,px<W-1?p+1:-1,p>=W?p-W:-1,p<N-W?p+W:-1]) if(o>=0&&cand[o]&&!bg[o]){ bg[o]=1; q[qt++]=o; } }
+    return bg; }
+  // devolve a beirada encolhida (até r+1 px, só dentro dos candidatos)
+  { let front=[]; for(let p=0;p<N;p++) if(bg[p]) front.push(p);
+    for(let t=0;t<=r&&front.length;t++){ const nx=[]; for(const p of front){ const px=p%W; for(const o of [px>0?p-1:-1,px<W-1?p+1:-1,p>=W?p-W:-1,p<N-W?p+W:-1]) if(o>=0&&cand[o]&&!bg[o]){ bg[o]=1; nx.push(o); } } front=nx; } }
+  // sombras/fundo levemente cinza: áreas claras (critério solto) ligadas ao fundo. Saem se a maior parte da
+  // volta delas encosta no fundo (sombra); ficam se a maior parte encosta no produto (rótulo, tampa branca).
+  const lab=new Int32Array(N); let nl=0;
+  for(let p0=0;p0<N;p0++){ if(bg[p0]||lab[p0]||!loose(p0)) continue; nl++; qh=0; qt=0; q[qt++]=p0; lab[p0]=nl; let nB=0, nP=0;
+    while(qh<qt){ const p=q[qh++], px=p%W;
+      for(const o of [px>0?p-1:-1,px<W-1?p+1:-1,p>=W?p-W:-1,p<N-W?p+W:-1]){ if(o<0){ continue; } if(bg[o]) nB++; else if(lab[o]===nl) continue; else if(loose(o)){ lab[o]=nl; q[qt++]=o; } else nP++; } }
+    if(nB>0&&nB>=(nB+nP)*0.6){ for(let i=0;i<qt;i++) bg[q[i]]=2; } }
+  for(let p=0;p<N;p++) if(bg[p]===2) bg[p]=1;
+  return bg;
+}
 function cut0(C,p){ return C[p*4+3]; }
 function removeWhiteBg(src){
   // 1) fotos pequenas (Google) são ampliadas antes: o contorno sai liso em vez de serrilhado
@@ -2846,13 +2988,9 @@ function removeWhiteBg(src){
   const W=Math.max(1,Math.round(src.width*up)), H=Math.max(1,Math.round(src.height*up)), N=W*H;
   const c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d',{willReadFrequently:true}); x.imageSmoothingQuality='high'; x.drawImage(src,0,0,W,H);
   const img=x.getImageData(0,0,W,H), d=img.data;
-  // 2) fundo: tudo que é branco/quase branco e encosta na borda da foto
-  const isBg=i=>{ const r=d[i],g=d[i+1],b=d[i+2]; return d[i+3]<8||(r>232&&g>232&&b>232&&Math.max(r,g,b)-Math.min(r,g,b)<18); };
-  const seen=new Uint8Array(N), q=new Int32Array(N); let qh=0, qt=0;
-  const push=p=>{ if(!seen[p]&&isBg(p*4)){ seen[p]=1; q[qt++]=p; } };
-  for(let i=0;i<W;i++){ push(i); push((H-1)*W+i); } for(let y=0;y<H;y++){ push(y*W); push(y*W+W-1); }
-  while(qh<qt){ const p=q[qh++], px=p%W; if(px>0) push(p-1); if(px<W-1) push(p+1); if(p>=W) push(p-W); if(p<N-W) push(p+W); }
-  if(qt===0){ return c; }                                    // não tem fundo branco: devolve como veio
+  // 2) fundo (v147): só o que é quase igual à cor do fundo e encosta na borda — ver whiteBgMask
+  const seen=whiteBgMask(d,W,H,up), q=new Int32Array(N); let qh=0, qt=0;
+  { let any=0; for(let p=0;p<N;p+=3) if(seen[p]){ any=1; break; } if(!any) return c; }   // não tem fundo branco: devolve como veio
   const k=Math.max(1,Math.round(Math.max(W,H)/900));        // "1 pixel" na escala desta foto
   // 3) máscara: encolhe um pouco (tira a beirada branca), alisa e dá contraste — como "Selecionar e mascarar" do Photoshop
   let m=new Uint8Array(N); for(let p=0;p<N;p++) m[p]=seen[p]?0:1;
@@ -4843,8 +4981,8 @@ window.addEventListener('DOMContentLoaded',async()=>{
   $('#btn-bank').onclick=reopenBank;
   try{ const bd=await IDB.get('dir.banco'); if(bd){ BANK.dir=bd; if(await bd.queryPermission({mode:'readwrite'})==='granted') loadBank(); else { $('#btn-bank').textContent='Reabrir banco '+bd.name; setStatus('st-lib','Clique para reabrir o banco '+bd.name,null); } } }catch(e){}
   document.addEventListener('paste',handlePaste);
-  document.querySelectorAll('#newimg .modes button').forEach(b=>b.onclick=()=>runRemoval(b.dataset.m));
-  $('#ni-sharp').onchange=()=>NI&&runRemoval(NI.mode);
+  document.querySelectorAll('#newimg .modes button[data-m]').forEach(b=>b.onclick=()=>runRemoval(b.dataset.m)); $('#ni-fix').onclick=cfOpen; $('#ni-c').onclick=()=>{ if(NI&&NI.raw) cfOpen(); }; cfInit();
+  $('#ni-sharp').onchange=()=>NI&&NI.raw&&niFinish();
   for(const id of ['ni-bri','ni-con']) $('#'+id).oninput=()=>{ cancelAnimationFrame(applyBC.r); applyBC.r=requestAnimationFrame(applyBC); };
   $('#ni-bcr').onclick=()=>{ $('#ni-bri').value=0; $('#ni-con').value=0; applyBC(); };
   bvInit(); ckInit(); $('#st-open').onclick=stOpen; $('#st-close').onclick=()=>$('#storage').close(); setTimeout(stCheck,4000); $('#ni-save').onclick=saveNewImage; $('#ni-ps').onclick=queuePhotoshop; $('#ni-cancel').onclick=()=>{ $('#newimg').close(); NI=null; };
