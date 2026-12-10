@@ -815,20 +815,43 @@ async function decodeImageFile(file){
 }
 
 // ---------- outras entradas: planilha Bigolin, texto (Word/ODT) Proner e Destak ----------
+function docTableLines(rows){
+  const PR=/^\s*(R\$\s*)?\d{1,4}[.,]\d{2}\s*(\w{0,3})\s*$/i; let clubCols=new Set(), normCols=new Set(); const out=[];
+  for(const r of rows){ const cells=r.cells.map(c=>String(c||'').trim());
+    // cabeçalho: nenhuma célula com preço e alguma com CLUBE / NORMAL
+    if(!cells.some(c=>/\d[.,]\d{2}/.test(c))&&cells.some(c=>/CLUBE|S[OÓ]CIO|NORMAL/i.test(c))){ clubCols=new Set(); normCols=new Set(); cells.forEach((c,k)=>{ if(/CLUBE|S[OÓ]CIO/i.test(c)&&!/SEM\s+CLUBE|N[AÃ]O\s+S[OÓ]CIO/i.test(c)) clubCols.add(k); else if(/NORMAL|SEM\s+CLUBE|N[AÃ]O\s+S[OÓ]CIO/i.test(c)) normCols.add(k); }); continue; }
+    const pc=cells.map((c,k)=>PR.test(c)?k:-1).filter(k=>k>=0); let cc=clubCols;
+    // sem cabeçalho: dois preços na linha e o segundo menor = clube
+    if(!cc.size&&!normCols.size&&pc.length===2&&parsePrice(cells[pc[1]].replace(/R\$\s*/,''))<parsePrice(cells[pc[0]].replace(/R\$\s*/,''))) cc=new Set([pc[1]]);
+    const c0=Math.min(...cc);
+    const parts=[]; cells.forEach((c,k)=>{ if(!c) return; parts.push(cc.has(k)&&PR.test(c)?'CLUBE '+c:(normCols.has(k)&&k>c0&&PR.test(c)?'NORMAL '+c:c)); });
+    const t=parts.join(' | '); out.push(r.hl&&t?t+' ★':t); }
+  return out;
+}
 async function readDocLines(buf,name){
   const z=await unzip(buf); const P=new DOMParser();
   if(/\.odt$/i.test(name)){
     let x=await z.text('content.xml');
     x=x.replace(/<text:s(?: text:c="(\d+)")?\/>/g,(m,c)=>' '.repeat(+c||1)).replace(/<text:tab\/>/g,'\t').replace(/<text:line-break\/>/g,'\n');
+    // v145: tabela do ODT = uma linha por linha da tabela (como no Word)
+    x=x.replace(/<table:table\b[^>]*>([\s\S]*?)<\/table:table>/g,(m,tb)=>{ const rows=[]; tb.replace(/<table:table-row\b[^>]*>([\s\S]*?)<\/table:table-row>/g,(m2,tr)=>{ const cells=[]; tr.replace(/<table:table-cell\b[^>]*?(?:\/>|>([\s\S]*?)<\/table:table-cell>)/g,(m3,tc)=>{ cells.push((tc||'').replace(/<\/text:p>/g,' ').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim()); return ''; }); rows.push({cells,hl:false}); return ''; });
+      return docTableLines(rows).map(l=>'<text:p>'+l.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</text:p>').join(''); });
     const out=[]; const re=/<text:(p|h)\b[^>]*>([\s\S]*?)<\/text:\1>|<text:(p|h)\b[^>]*\/>/g; let m;
     while((m=re.exec(x))){ const t=(m[2]||'').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'"); out.push(...t.split('\n')); }
     return out;
   }
   const x=await z.text('word/document.xml'); const d=P.parseFromString(x,'application/xml');
   const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
-  const out=[]; for(const p of d.getElementsByTagNameNS(W,'p')){ let t=''; for(const n of p.getElementsByTagNameNS(W,'*')){ if(n.localName==='t') t+=n.textContent; else if(n.localName==='tab') t+='\t'; else if(n.localName==='br') t+='\n'; }
-    const hl=[...p.getElementsByTagNameNS(W,'highlight')].some(h=>/yellow/i.test(h.getAttribute('w:val')||h.getAttributeNS(W,'val')||''));
-    out.push(...t.split('\n').map(s=>hl?s+' ★':s)); }
+  const pText=p=>{ let t=''; for(const n of p.getElementsByTagNameNS(W,'*')){ if(n.localName==='t') t+=n.textContent; else if(n.localName==='tab') t+='\t'; else if(n.localName==='br') t+='\n'; } return t; };
+  const pHl=p=>[...p.getElementsByTagNameNS(W,'highlight')].some(h=>/yellow/i.test(h.getAttribute('w:val')||h.getAttributeNS(W,'val')||''));
+  const out=[]; const kids=(e,n)=>[...e.childNodes].filter(c=>c.localName===n);
+  // v145: tabela do Word = uma linha por linha da tabela, células separadas por " | "; coluna com título CLUBE ganha "CLUBE" antes do preço
+  const walk=e=>{ for(const c of e.childNodes){ if(c.nodeType!==1) continue;
+    if(c.localName==='p'){ const hl=pHl(c); out.push(...pText(c).split('\n').map(s=>hl?s+' ★':s)); }
+    else if(c.localName==='tbl'){ const rows=kids(c,'tr').map(tr=>{ const cs=kids(tr,'tc'); return {cells:cs.map(tc=>[...tc.getElementsByTagNameNS(W,'p')].map(pText).join(' ').replace(/\s+/g,' ').trim()),hl:cs.some(tc=>[...tc.getElementsByTagNameNS(W,'p')].some(pHl))}; });
+      out.push(...docTableLines(rows)); }
+    else walk(c); } };
+  const body=d.getElementsByTagNameNS(W,'body')[0]; walk(body||d.documentElement);
   return out;
 }
 const PRICE_RX=/(?:R\$\s*)?(\d{1,4}(?:[.,]\d{2}))(?!\d)/g;
@@ -846,8 +869,13 @@ function parseItemLine(line){
   const clubI=t.search(/clube|club\b|club\s*e\s*paga/i);
   let price=nums[0].v, club=null;
   if(clubI>=0){ const after=nums.filter(n=>n.i>clubI); const before=nums.filter(n=>n.i<clubI);
-    if(after.length){ club=after[0].v; price=before.length?before[0].v:null; } }
+    if(after.length){ club=after[0].v; price=before.length?before[0].v:null;
+      // v145: "Clube 16,99 Normal 18,99" -> o preço normal vem depois da palavra NORMAL
+      if(price==null){ const nI=t.search(/\bNORMAL\b|\bSEM\s+CLUBE\b|\bN[AÃ]O\s+S[OÓ]CIO/i); const an=nI>clubI?nums.filter(n=>n.i>nI):[]; if(an.length) price=an[0].v; } }
+    // v145: "18,99 - 16,99 no clube", "14,99 ou 12,99 no clube": o último preço antes da palavra é o do clube
+    else if(before.length>=2){ club=before[before.length-1].v; price=before[0].v; } }
   let name=t.slice(0,nums[0].i).replace(/R\$\s*$/,'').replace(/[—–\-|:]+\s*$/,'').trim();
+  name=name.replace(/[\s|:–—-]*\b(?:NO\s+|PRE[CÇ]O\s+(?:DO\s+)?)?CLUBE(?:\s+PAGA)?\s*:?\s*$/i,'').trim();
   // "Cerveja Amstel C/12 35,76" style: keep
   let unit='UND', per=null;
   if(/\bA?\s*CADA\s*(CEM|100)\s*G/i.test(t)){ per='100G'; }
@@ -873,7 +901,14 @@ function parseTextOffers(lines,fname){
     .replace(/(\d{1,4})[.,](\d{2})\s*\/\s*(R?\$)?\s*(\d{1,4})[.,](\d{2})(?!\d)/g,(m,a,b,cur,c,d)=>(cur||+b>12||+d>12||+a>31||+c>31)?`${a},${b} CLUBE ${c},${d}`:m);
   const L0=lines.map(l=>pre(l).replace(/\s+/g,' ').trim()); const merged=[];
   for(let i=0;i<L0.length;i++){ const a=L0[i]; let j=i+1; while(j<L0.length&&!L0[j]&&j-i<2) j++;
-    if(a&&j<L0.length&&/^(R\$\s*)?\d{1,4}[.,]\d{2}\s*(\w{0,3})$/i.test(L0[j])&&!/\d[.,]\d{2}/.test(a)){ merged.push(a+' '+L0[j]); i=j; } else merged.push(a); }
+    if(a&&j<L0.length&&/^(R\$\s*)?\d{1,4}[.,]\d{2}\s*(\w{0,3})$/i.test(L0[j])&&!/\d[.,]\d{2}/.test(a)){ merged.push(a+' '+L0[j]); i=j; } else merged.push(a);
+    // v145: preço do clube numa linha própria embaixo do produto ("Clube Paga 8,99", "8,99 no clube", ou só "8,99" menor que o preço de cima)
+    const last=merged[merged.length-1], nx=L0[i+1]||'';
+    if(last&&nx&&!/clube|club\b/i.test(last)){ PRICE_RX.lastIndex=0; const lp=(last.match(PRICE_RX)||[]); PRICE_RX.lastIndex=0;
+      const cm=/^(?:NO\s+|PRE[CÇ]O\s+(?:DO\s+)?)?CLUBE\b(?:\s+PAGA)?\s*:?\s*(?:R\$\s*)?(\d{1,4}[.,]\d{2})(?!\d)(.{0,40})$/i.exec(nx)||/^(?:R\$\s*)?(\d{1,4}[.,]\d{2})\s*(?:NO\s+)?CLUBE\b(.{0,40})$/i.exec(nx);
+      const bare=/^(?:R\$\s*)?(\d{1,4}[.,]\d{2})\s*(\w{0,3})$/i.exec(nx);
+      if(lp.length===1&&cm){ merged[merged.length-1]=last+' | CLUBE '+cm[1]+(cm[2]?' '+cm[2].trim():''); i++; }
+      else if(lp.length===1&&bare&&parsePrice(bare[1])<parsePrice(lp[0].replace(/R\$\s*/,''))){ merged[merged.length-1]=last+' | CLUBE '+bare[1]; i++; } } }
   lines=merged.map(normDates);
   const arts=[]; let camp=null, sec=null, title='', validity=null, cities='';
   const newSec=(label,kind,band)=>{ sec={label,items:[],kind,band:band||(camp&&camp.band)||'',camp}; arts.push(sec); };
@@ -3245,7 +3280,11 @@ function ckEntries(lines){
   // "NOME" e na linha de baixo só "14,99": uma linha só (como o leitor de texto faz)
   lines=lines.map(l=>ckPre(l)); const L=[];
   for(let i=0;i<lines.length;i++){ const a=lines[i]; let j=i+1; while(j<lines.length&&!lines[j]&&j-i<2) j++;
-    if(a&&j<lines.length&&/^(R\$\s*)?\d{1,4}[.,]\d{2}\s*(\w{0,3})$/i.test(lines[j])&&!ckPrices(a).length){ L.push(a+' '+lines[j]); L.push(''); i=j; } else L.push(a); }
+    if(a&&j<lines.length&&/^(R\$\s*)?\d{1,4}[.,]\d{2}\s*(\w{0,3})$/i.test(lines[j])&&!ckPrices(a).length){ L.push(a+' '+lines[j]); L.push(''); i=j; } else L.push(a);
+    // v145: preço do clube numa linha própria embaixo do produto (igual ao leitor de texto)
+    const k=L.length-1, la=L[k]||'', nx=lines[i+1]||''; if(la&&nx&&!/clube|club\b/i.test(la)&&ckPrices(la).length===1){
+      const cm=/^(?:NO\s+|PRE[CÇ]O\s+(?:DO\s+)?)?CLUBE\b(?:\s+PAGA)?\s*:?\s*(?:R\$\s*)?(\d{1,4}[.,]\d{2})(?!\d)(.{0,40})$/i.exec(nx)||/^(?:R\$\s*)?(\d{1,4}[.,]\d{2})\s*(?:NO\s+)?CLUBE\b(.{0,40})$/i.exec(nx), bare=/^(?:R\$\s*)?(\d{1,4}[.,]\d{2})\s*(\w{0,3})$/i.exec(nx);
+      if(cm||(bare&&parsePrice(bare[1])<ckPrices(la)[0].v)){ L[k]=la+' | CLUBE '+(cm||bare)[1]+(cm&&cm[2]?' '+cm[2].trim():''); i++; } } }
   lines=L;
   lines.forEach((raw,i)=>{ const t=ckPre(raw); if(!t){ last=null; return; }
     const pr=ckPrices(t);
