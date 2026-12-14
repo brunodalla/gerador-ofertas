@@ -1337,6 +1337,11 @@ function legacyForms(V,n){
   const x0=V.cols[0], x1=V.cols[V.cols.length-1], y0=V.rows[0], y1=V.rows[V.rows.length-1], W=x1-x0, H=y1-y0;
   const near=(a,b)=>{ const p=parseInt(a.slice(1),16), q=parseInt(b.slice(1),16); return Math.abs((p>>16)-(q>>16))+Math.abs(((p>>8)&255)-((q>>8)&255))+Math.abs((p&255)-(q&255))<30; };
   const pal=[]; for(const [k,sl] of Object.entries(V.slots)) if(!V.hl.includes(k)&&!pal.some(c=>near(c,sl.color))) pal.push(sl.color); if(!pal.length) pal.push('#ffffff');
+  // v150: tons extras para quadros vizinhos nunca repetirem a cor (ex.: quadro deitado de 2 colunas ao lado de um de 1 coluna)
+  const shade=(h,d)=>'#'+[16,8,0].map(b=>Math.max(0,Math.min(255,((parseInt(h.slice(1),16)>>b)&255)+d)).toString(16).padStart(2,'0')).join('');
+  const lum=h=>{ const p=parseInt(h.slice(1),16); return (p>>16)+((p>>8)&255)+(p&255); };
+  const one=pal.length===1; if(!one) for(let t=0;t<2;t++){ const srt=[...pal].sort((p,q)=>lum(q)-lum(p)); let x=null;   // até 2 tons a mais, levemente diferentes, sem ficar parecidos com os do modelo
+    for(const d of [-12,-24,12,24]){ for(const c of srt){ const v=shade(c,d); if(!pal.some(o=>near(o,v))){ x=v; break; } } if(x) break; } if(x) pal.push(x); }
   const hcen=V.hl.filter(k=>V.slots[k]).map(k=>{ const c=cellOf(V,V.slots[k].units); return {k,x:c.x+Math.min(c.w/2,c.w*0.3),y:c.y+c.h/2,color:V.slots[k].color}; });   // destaque largo fica do lado esquerdo
   const vc=Object.entries(V.slots).filter(([k])=>!V.hl.includes(k)).map(([k,sl])=>{ const c=cellOf(V,sl.units); return c.w/c.h; });
   const ar0=vc.length?vc.reduce((a,b)=>a+b,0)/vc.length:1;
@@ -1346,10 +1351,15 @@ function legacyForms(V,n){
   const build=(C,parts,flip0)=>{ const R=parts.length; const rows=Array.from({length:R+1},(_,r)=>Math.round(y0+H*r/R)), cols=Array.from({length:C+1},(_,c)=>Math.round(x0+W*c/C));
     const slots={}, L='ABCDEFGHIJKLMNOPQRSTUVWXYZ'; let i=0; const geo=[];
     for(let r=0;r<R;r++){ const sp=spansOf(C,parts[r],(r%2===1)!==flip0); if(!sp) return null; let c=0;
-      for(const w of sp){ const units=[]; for(let k=0;k<w;k++) units.push([r,c+k]); const k=L[i++]; slots[k]={units,color:pal[(r+c)%2%pal.length]};
-        geo.push({k,x:cols[c],y:rows[r],w:cols[c+w]-cols[c],h:rows[r+1]-rows[r]}); c+=w; } }
+      for(const w of sp){ const units=[]; for(let k=0;k<w;k++) units.push([r,c+k]); const k=L[i++]; slots[k]={units,color:one?pal[0]:pal[(r+c)%2]};
+        geo.push({k,par:(r+c)%2,x:cols[c],y:rows[r],w:cols[c+w]-cols[c],h:rows[r+1]-rows[r]}); c+=w; } }
     if(geo.some(c=>c.w/c.h>3.3||c.h/c.w>2.7||c.w<200||c.h<200)) return null;
     const hl=[]; for(const h of hcen){ const g=geo.find(c=>h.x>=c.x&&h.x<c.x+c.w&&h.y>=c.y&&h.y<c.y+c.h&&!hl.includes(c.k)); if(g){ hl.push(g.k); slots[g.k].color=h.color; } }
+    const adj=(a,b)=>{ const ox=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x), oy=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y); return (Math.abs(ox)<=2&&oy>10)||(Math.abs(oy)<=2&&ox>10); };
+    if(!one){ const fr=geo.filter(c=>!hl.includes(c.k)), nbs=fr.map(c=>geo.filter(o=>o!==c&&adj(o,c)).map(o=>o.k)), done={}; for(const k of hl) done[k]=slots[k].color;
+      let tries=0, lim=3; const go=i=>{ if(i===fr.length) return true; if(++tries>20000) return false; const c=fr[i];   // vizinhos nunca com o mesmo tom (3º tom só onde precisa)
+        for(const x of [pal[c.par],pal[1-c.par],...pal.slice(2,lim)]){ if(nbs[i].some(k=>done[k]&&near(done[k],x))) continue; done[c.k]=x; if(go(i+1)) return true; } delete done[c.k]; return false; };
+      if(go(0)||(tries=0,lim=4,go(0))) for(const c of fr) slots[c.k].color=done[c.k]; }
     const T={...V,rows,cols,slots,hl}; delete T.more; delete T.clubPref; delete T.simplePref;
     const v=geo.reduce((a,c)=>a+Math.abs(Math.log((c.w/c.h)/ar0)),0)/geo.length, uni=geo.every(c=>Math.abs(c.w-geo[0].w)<3&&Math.abs(c.h-geo[0].h)<3);
     return {T,v:v-(uni?10:0)}; };
