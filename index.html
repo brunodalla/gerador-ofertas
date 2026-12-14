@@ -259,7 +259,7 @@ body.bankmode main{display:none} body.bankmode #bankview{display:block}
   <div class="steps">
     <div class="step" id="step1"><h3><b>1</b>Planilha</h3>
       <div class="acts"><button class="btn pri desk" id="btn-dir">Abrir pasta ELEMENTOS</button><button class="lnk desk" id="btn-dir2">outra pasta</button>
-      <label class="btn">ou enviar .xlsx<input type="file" id="file-xlsx" accept=".xlsx,.docx,.odt"></label><button class="btn" id="btn-paste">Colar texto das ofertas</button><button class="btn" id="btn-jobs" title="Reabrir um trabalho já feito, mesmo sem a planilha">Trabalhos anteriores</button></div>
+      <label class="btn">ou enviar .xlsx<input type="file" id="file-xlsx" accept=".xlsx,.docx,.odt"></label><button class="btn" id="btn-paste">Colar texto das ofertas</button><button class="btn" id="btn-jobs" title="Reabrir um trabalho já feito, mesmo sem a planilha">Trabalhos anteriores</button><button class="lnk" id="btn-aicfg" title="Chave e modelo do Claude (fica só neste navegador)">Claude…</button></div>
       <select id="in-xlsx" hidden style="width:100%"></select>
       <label class="tplrow">Modelo<select id="in-tpl"></select></label>
       <label class="tplrow">Nome<input id="in-jobname" placeholder="Nome desta oferta (ex.: Proner Ofertão 28/10)" disabled></label>
@@ -286,7 +286,7 @@ body.bankmode main{display:none} body.bankmode #bankview{display:block}
     </div>
   </div>
   <div id="grids"><div class="empty-state">Abra a pasta ELEMENTOS (ou arraste a planilha aqui) para gerar as artes.</div></div>
-  <div id="actions" hidden><button class="btn" id="btn-addgrid" title="Cria mais uma arte neste trabalho, com o mesmo modelo, tarja e validade da última">+ Nova arte</button><button class="btn" id="btn-chg">Colar alterações</button><label class="btn" style="display:none">Aplicar planilha corrigida<input type="file" id="file-rev" accept=".xlsx" hidden></label><span class="st">O trabalho fica salvo sozinho; ao salvar de novo, as artes alteradas substituem os mesmos arquivos.</span><button class="btn ck-btn" id="btn-check" title="Confere preços, descrições, imagens, limites e observações com a planilha ou o texto que o cliente mandou">Conferir</button><button class="btn" id="btn-dlall" title="Baixa todas as artes em PNG para o computador">Baixar todas (PNG)</button><button class="btn" id="btn-video" title="Abre a página de vídeo com os produtos deste trabalho">Gerar vídeo deste trabalho</button><button class="btn pri" id="btn-save">Salvar todas as artes</button></div>
+  <div id="actions" hidden><button class="btn" id="btn-addgrid" title="Cria mais uma arte neste trabalho, com o mesmo modelo, tarja e validade da última">+ Nova arte</button><button class="btn" id="btn-chg">Colar alterações</button><label class="btn" style="display:none">Aplicar planilha corrigida<input type="file" id="file-rev" accept=".xlsx" hidden></label><span class="st">O trabalho fica salvo sozinho; ao salvar de novo, as artes alteradas substituem os mesmos arquivos.</span><button class="btn" id="btn-aichk" title="O Claude compara as artes (texto e imagem) com o que o cliente mandou e sugere as correções. Você confere antes de aplicar.">✨ Conferir com Claude</button><button class="btn" id="btn-legenda" title="Copia o texto para mandar junto das artes no grupo: “Oferta …” ou “Alterado, oferta …”">Copiar legenda</button><button class="btn ck-btn" id="btn-check" title="Confere preços, descrições, imagens, limites e observações com a planilha ou o texto que o cliente mandou">Conferir</button><button class="btn" id="btn-dlall" title="Baixa todas as artes em PNG para o computador">Baixar todas (PNG)</button><button class="btn" id="btn-video" title="Abre a página de vídeo com os produtos deste trabalho">Gerar vídeo deste trabalho</button><button class="btn pri" id="btn-save">Salvar todas as artes</button></div>
 </main>
 <section id="bankview">
   <div class="st-link"><button class="lnk" id="st-open">Espaço no navegador</button></div>
@@ -353,7 +353,12 @@ body.bankmode main{display:none} body.bankmode #bankview{display:block}
  <div class="nia cf-foot"><button class="btn" id="cf-undo" disabled>↶ Desfazer</button><button class="btn" id="cf-fit">Ver inteira</button><button class="lnk" id="cf-all">trazer a foto inteira de volta</button><span style="flex:1"></span><button class="btn" id="cf-cancel">Cancelar</button><button class="btn pri" id="cf-ok">Usar este recorte</button></div></dialog>
 <dialog id="changes"><div style="padding:16px 18px;width:min(760px,92vw)"><h3 style="margin:0 0 6px">Alterações do cliente</h3><div class="st">Cole aqui o que o cliente mandou (WhatsApp, e-mail, Word). Confira o que o app entendeu e desmarque o que não quiser aplicar. O que ele não conseguir fazer sozinho fica marcado no produto como "a fazer".</div>
 <textarea id="chg-text" rows="7" style="width:100%;margin:10px 0;font:14px/1.4 inherit" placeholder="ALTERAÇÃO DETONA PREÇO&#10;Substituir presunto por APRESUNTADO COZIDO PERDIGÃO (FATIADO) 200G.........4,99&#10;Preço chopp 12,99"></textarea>
-<div id="chg-list" class="chglist"></div><div class="nia"><button class="btn" id="chg-cancel">Cancelar</button><button class="btn pri" id="chg-apply">Aplicar marcadas</button></div></div></dialog>
+<div id="chg-list" class="chglist"></div><div class="nia"><button class="btn" id="chg-ai" title="O Claude lê a mensagem e diz o que mudar. Você confere antes de aplicar.">✨ Entender com Claude</button><span class="st" id="chg-aist"></span><span style="flex:1"></span><button class="btn" id="chg-cancel">Cancelar</button><button class="btn pri" id="chg-apply">Aplicar marcadas</button></div></div><style>#changes.aichk #chg-text,#changes.aichk #chg-ai,#changes.aichk h3+.st{display:none}</style></dialog>
+<dialog id="aicfg"><div style="padding:16px 18px;width:min(640px,92vw)"><h3 style="margin:0 0 6px">Claude</h3><div class="st">Cole a chave da API do Claude (Console → Chaves → Criar chave). Ela fica guardada <b>só neste navegador</b>, como a do ElevenLabs, e não vai para o GitHub. Dica: no Console, ponha um limite de gasto por mês.</div>
+<input id="ai-key" type="password" autocomplete="off" style="width:100%;margin:12px 0 8px" placeholder="sk-ant-…">
+<label class="tplrow">Modelo<select id="ai-model"><option value="claude-opus-5-5">Opus 5.5 (mais caprichado)</option><option value="claude-sonnet-5-5">Sonnet 5.5 (mais barato)</option></select></label>
+<div class="st" id="ai-st" style="margin-top:8px"></div>
+<div class="nia"><button class="lnk" id="ai-forget">apagar chave deste navegador</button><span style="flex:1"></span><button class="btn" id="ai-test">Testar</button><button class="btn" id="ai-cancel">Fechar</button><button class="btn pri" id="ai-save">Salvar</button></div></div></dialog>
 <dialog id="pastetxt"><div style="padding:16px 18px;width:min(760px,92vw)"><h3 style="margin:0 0 6px">Colar texto das ofertas</h3><div class="st">Cole a mensagem do jeito que o cliente mandou (WhatsApp, e-mail…). Cada título com data ou "EXCLUSIVA …" vira uma arte; "Clube Paga", "Limite" e as cidades são entendidos sozinhos.</div>
 <textarea id="pt-text" rows="14" style="width:100%;margin:10px 0;font:14px/1.4 inherit" placeholder="EXCLUSIVA CAPINZAL - 26 A 28/10&#10;Pernil ou Paleta Suína c/ pele - 9,99kg&#10;&#10;TERÇA-FEIRA 27.10&#10;Destaque Mercearia:&#10;Leite Longa Vida Terra Viva 1lt 4,75 - Clube Paga 3,99 Limite 36"></textarea>
 <label class="tplrow">Fazer tudo na campanha<select id="pt-tpl"></select></label>
@@ -4126,10 +4131,15 @@ function describeAct(a){
 }
 let CHG_ACTS=[], CHG_DEST='new';
 function previewChanges(){
-  const txt=$('#chg-text').value; CHG_ACTS=parseChanges(txt);
+  const txt=$('#chg-text').value; CHG_ACTS=parseChanges(txt); CHG_AI=null;
   if(txt.trim()) IDB.set('chg.last',{text:txt,at:Date.now()}).catch(()=>{});
+  renderChg();
+}
+function renderChg(){
   const box=$('#chg-list'); box.innerHTML='';
-  if(!CHG_ACTS.length){ box.append(el('div',{class:'st'},'Cole o texto da mensagem acima.')); return; }
+  if(CHG_AI){ if(CHG_AI.outra) box.append(el('div',{class:'st',style:'margin:0 0 8px;padding:8px;border-radius:8px;background:#fff3cd;color:#7a5600'},'⚠ O Claude acha que esta mensagem é da oferta “'+CHG_AI.outra+'”, não da que está aberta. Se for, abra o trabalho certo em "Trabalhos anteriores" e cole de novo.'));
+    box.append(el('div',{class:'st',style:'margin:0 0 8px'},'✨ '+(CHG_AI.resumo||'')+(CHG_AI.check&&!CHG_ACTS.length?' Nada para corrigir.':''))); }
+  if(!CHG_ACTS.length){ if(!CHG_AI) box.append(el('div',{class:'st'},'Cole o texto da mensagem acima.')); return; }
   const adds=CHG_ACTS.filter(a=>a.type==='add'&&!a.other);
   if(adds.length){ if(previewChanges.n!==adds.length){ CHG_DEST=adds.length>=2?'new':'0'; previewChanges.n=adds.length; }
     const sel=el('select',{onchange:e=>{ CHG_DEST=e.target.value; }},el('option',{value:'new'},'numa arte nova (mesmo modelo da última)'),...S.grids.map((g,gi)=>el('option',{value:String(gi)},`na arte ${gi+1} (${g.label||''})`.slice(0,60))));
@@ -4140,10 +4150,11 @@ function previewChanges(){
     if(a.type==='price'&&a.hit){ const it=a.hit.it; a.same=(a.price==null||a.price===it.price)&&(!a.clubSet||(a.club??null)===(it.club??null))&&(!a.hl||it.hl); }
     if(a.type==='cities') a.same=norm($('#in-cities').value).includes(norm(a.text.replace(/^OFERTAS?\s+V[AÁ]LIDAS?\s+(?:SOMENTE\s+|APENAS\s+)?(?:PARA|EM|NAS?|NOS?)\s+/i,'')));
     const free=a.type==='add'||a.type==='validity'||a.type==='cities';
+    if(a.ai&&a.type==='todo'&&!a.hit){ box.append(el('label',{class:'chg off'},el('input',{type:'checkbox',disabled:true}),el('div',{},el('div',{class:'cl'},a.line),el('div',{class:'cd'},aiDescribe(a))))); a.on=false; return; }
     const ok=a.type!=='unknown'&&!a.other&&(free?!a.same:!!a.hit&&!a.same);
     a.on=ok;
     const cb=el('input',{type:'checkbox',checked:ok,disabled:a.type==='unknown'||(!a.hit&&!free),onchange:e=>a.on=e.target.checked});
-    box.append(el('label',{class:'chg'+(ok?'':' off')},cb,el('div',{},el('div',{class:'cl'},a.line),el('div',{class:'cd'},(a.other?'Outra campanha ('+a.header+') — ignorado. ':'')+describeAct(a)))));
+    box.append(el('label',{class:'chg'+(ok?'':' off')},cb,el('div',{},el('div',{class:'cl'},a.line),el('div',{class:'cd'},(a.other?'Outra campanha ('+a.header+') — ignorado. ':'')+(a.ai?'✨ '+aiDescribe(a):describeAct(a))))));
   });
 }
 function applyChanges(){
@@ -4165,15 +4176,192 @@ function applyChanges(){
     if(a.type!=='remove') it.cliChg=true;
     if(a.type==='price'){ if(a.price!=null) it.price=a.price; if(a.clubSet) it.club=a.club; if(a.hl) it.hl=true; }
     if(a.type==='remove'&&!it.removed){ it.removed=true; it.prevSlot=it.slot; it.slot=''; }
+    if(a.type==='unit'&&a.aiUnit){ it.unit=a.to; continue; }
+    if(a.type==='name'){ it.name=fixAccents(a.name); it.raw=a.name; continue; }
+    if(a.type==='note'){ it.note=a.note; it.notes=a.note?a.note.split(/\s*·\s*/):[]; continue; }
     if(a.type==='unit'){ it.name=it.name.replace(/(\d+(?:[.,]\d+)?)\s*(ML|G|GR|KG|L|LT)\b/i,(m0,v)=>v+a.to); }
     if(a.type==='replace'){ it.name=fixAccents(a.name); it.raw=a.name; if(a.unit) it.unit=a.unit; else if(/\bKG$/i.test(a.name)) it.unit='KG'; if(a.price!=null) it.price=a.price; it.club=a.club; if(a.hl) it.hl=true; autoPickImages(it); }
   }
-  if(S.src){ S.src.changes=[...(S.src.changes||[]),$('#chg-text').value]; }
+  if(S.src&&$('#chg-text').value.trim()){ S.src.changes=[...(S.src.changes||[]),$('#chg-text').value]; }
   $('#changes').close();
   buildGridUI(); renderAll(); jobChanged(); updateSaveState();
   toast(`${n} alteração(ões) aplicada(s)`+(todo?` e ${todo} recado(s) marcado(s) como "a fazer" no produto.`:'. Confira as artes.'));
 }
 
+// [CLAUDE] ---- v151: Claude (API da Anthropic) dentro do gerador ----
+// A chave fica SÓ neste navegador (localStorage 'claude.key'), como a do ElevenLabs. Nunca vai para o GitHub.
+// Usos: "✨ Entender com Claude" no Colar alterações; "✨ Conferir com Claude" (texto do cliente + imagens das artes);
+// "Copiar legenda" ("Oferta X" / "Alterado, oferta X").
+const AI_MODELS={'claude-opus-5-5':{name:'Opus 5.5 (mais caprichado)',in:4,out:20},'claude-sonnet-5-5':{name:'Sonnet 5.5 (mais barato)',in:2,out:10}};
+function aiKey(){ try{ return localStorage.getItem('claude.key')||''; }catch(e){ return ''; } }
+function aiModel(){ let m=''; try{ m=localStorage.getItem('claude.model')||''; }catch(e){} return AI_MODELS[m]?m:'claude-opus-5-5'; }
+function aiSpent(){ let g=null; try{ g=JSON.parse(localStorage.getItem('claude.gasto')||'null'); }catch(e){} const mes=new Date().toISOString().slice(0,7); return (g&&g.mes===mes)?g:{mes,usd:0,n:0}; }
+function aiAddSpent(usage,model){ const P=AI_MODELS[model]||AI_MODELS['claude-opus-5-5']; if(!usage) return; const usd=((usage.input_tokens||0)+(usage.cache_creation_input_tokens||0)*1.25+(usage.cache_read_input_tokens||0)*0.1)*P.in/1e6+(usage.output_tokens||0)*P.out/1e6;
+  const g=aiSpent(); g.usd+=usd; g.n++; try{ localStorage.setItem('claude.gasto',JSON.stringify(g)); }catch(e){} return usd; }
+function aiCfgOpen(){ const d=$('#aicfg'); $('#ai-key').value=''; $('#ai-key').placeholder=aiKey()?'Chave guardada neste navegador (••••'+aiKey().slice(-4)+'). Cole outra para trocar.':'sk-ant-…';
+  $('#ai-model').value=aiModel(); const g=aiSpent(); $('#ai-st').textContent=aiKey()?`Gasto estimado neste mês: US$ ${g.usd.toFixed(2)} em ${g.n} pedido(s). O valor exato fica em "Gastos e uso" no Console.`:'Nenhuma chave guardada ainda.'; d.showModal(); }
+function aiCfgSave(){ const k=$('#ai-key').value.trim(); try{ if(k) localStorage.setItem('claude.key',k); localStorage.setItem('claude.model',$('#ai-model').value); }catch(e){} $('#ai-key').value=''; $('#aicfg').close(); toast(k?'Chave do Claude guardada só neste navegador.':'Configuração salva.'); }
+function aiCfgForget(){ try{ localStorage.removeItem('claude.key'); }catch(e){} $('#aicfg').close(); toast('Chave do Claude apagada deste navegador.'); }
+async function aiCfgTest(){ const k=$('#ai-key').value.trim(); if(k){ try{ localStorage.setItem('claude.key',k); localStorage.setItem('claude.model',$('#ai-model').value); }catch(e){} }
+  $('#ai-st').textContent='Testando…';
+  try{ const r=await aiCall({system:'Responda só com JSON.',content:[{type:'text',text:'Diga ok.'}],schema:{type:'object',properties:{ok:{type:'string'}},required:['ok'],additionalProperties:false},maxTokens:2000,effort:'low'}); $('#ai-st').textContent='Funcionou ✓ ('+AI_MODELS[aiModel()].name+'). Chave guardada só neste navegador.'; $('#ai-key').value=''; }
+  catch(e){ $('#ai-st').textContent='Não funcionou: '+e.message; } }
+// chamada à API (direto do navegador). Resposta em JSON garantido pelo schema.
+async function aiCall({system,content,schema,maxTokens=16000,effort='medium'}){
+  const key=aiKey(); if(!key){ aiCfgOpen(); throw new Error('Falta a chave do Claude. Cole a chave em "Claude…" e tente de novo.'); }
+  const model=aiModel();
+  const body={model,max_tokens:maxTokens,system,messages:[{role:'user',content}],output_config:{effort,format:{type:'json_schema',schema}},fallbacks:'default'};
+  let r;
+  try{ r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2026-10-21','anthropic-beta':'server-side-fallback-2026-07-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify(body)}); }
+  catch(e){ throw new Error('sem conexão com o Claude ('+e.message+')'); }
+  let j=null; try{ j=await r.json(); }catch(e){}
+  if(!r.ok){ const msg=(j&&j.error&&j.error.message)||('erro '+r.status);
+    if(r.status===401) throw new Error('a chave do Claude não foi aceita. Confira em "Claude…".');
+    if(r.status===429||r.status===529) throw new Error('o Claude está ocupado agora. Tente de novo em 1 minuto.');
+    if(/credit|balance/i.test(msg)) throw new Error('acabaram os créditos da API (Console → Adicionar saldo).');
+    throw new Error(msg); }
+  aiAddSpent(j.usage,model);
+  if(j.stop_reason==='refusal') throw new Error('o Claude recusou este pedido.');
+  if(j.stop_reason==='max_tokens') throw new Error('a resposta do Claude ficou grande demais. Tente com menos artes de uma vez.');
+  const txt=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+  try{ return JSON.parse(txt); }catch(e){ throw new Error('o Claude respondeu num formato inesperado.'); }
+}
+// o que está hoje nas artes (para o Claude saber os números de arte e de produto)
+function aiItemsDump(){
+  return S.grids.map((g,gi)=>{ const T=tplOfGrid(g)||TPL||{};
+    const its=g.items.map(it=>`  [${it.i}] ${it.removed?'(TIRADO DA ARTE) ':''}${it.name} | unidade ${it.unit||'UND'}${it.punit?' (cada '+it.punit+')':''} | preço ${fmtBR(it.price)}${it.club!=null?' | clube '+fmtBR(it.club):''}${it.hl?' | DESTAQUE':''}${it.note?' | obs: '+it.note:''}`);
+    const v=(g.gvalidity&&g.gvalidity.from)?`${g.gvalidity.from} a ${g.gvalidity.to}`:`${$('#in-from').value} a ${$('#in-to').value}`;
+    return `ARTE ${gi+1}: ${g.label||''} · modelo ${T.client||''} ${T.name||''} · validade ${v}${g.band?' · tarja '+g.band:''}\n`+its.join('\n'); }).join('\n\n');
+}
+const AI_SYS=`Você ajuda o Bruno, designer que faz artes de ofertas de supermercado num app chamado Gerador de Ofertas.
+Cada trabalho tem várias ARTES numeradas; cada arte tem produtos com um número [i]. Preços em reais com vírgula ("4,99"). Unidade: KG (preço por quilo) ou UND (unidade).
+"clube" é o preço para sócio do clube de vantagens do mercado (menor que o normal). "destaque" é o produto em quadro maior.
+Observações ficam no produto (ex.: "LIMITE DE 5UN POR CLIENTE", "EXCETO ZERO LACTOSE").
+Nomes de produto ficam em MAIÚSCULAS, do jeito que o cliente escreveu, com marca e tamanho (ex.: "ARROZ TIO JOÃO 5KG"). Datas no formato dd/mm.
+Você devolve uma lista de AÇÕES que o app aplica depois que o Bruno confere. Tipos de ação:
+- price: muda preço e/ou clube de um produto existente (arte + item). price="" se o preço normal não muda. Para mexer no clube use clubSet=true e club="" para tirar do clube. hl=true se o cliente pediu destaque.
+- replace: troca um produto existente por outro (name novo, price, club, unit).
+- remove: tira um produto existente da arte.
+- add: produto novo (name, price, club, unit, hl, note com limite/observações). arte=0 e item=-1.
+- name: corrige só o nome/descrição de um produto existente (name com o texto certo completo).
+- unit: corrige a unidade (to="KG" ou "UND").
+- note: troca a observação do produto (note = texto completo da observação; "" para tirar).
+- validity: muda a validade de todas as artes (from, to em dd/mm).
+- cities: muda a tarja/cidades (text).
+- todo: recado que o app não sabe fazer sozinho (posição, foto, tamanho de letra, problema visual): fica marcado como "a fazer" no produto (arte + item) ou geral (arte=0, item=-1). text = o que fazer.
+Regras: use só arte/item que existem na lista. Não invente mudanças. Não repita o que já está igual. "line" = o trecho do cliente que motivou a ação (ou "conferência" se não vier de uma mensagem). "why" = explicação curtíssima em português simples. Campos que não se aplicam: string vazia, false, 0 ou -1.`;
+const AI_SCHEMA={type:'object',additionalProperties:false,required:['acoes','outra_oferta','resumo'],properties:{
+  resumo:{type:'string'}, outra_oferta:{type:'string'},
+  acoes:{type:'array',items:{type:'object',additionalProperties:false,required:['type','line','why','arte','item','name','price','club','clubSet','hl','unit','note','from','to','text'],properties:{
+    type:{type:'string',enum:['price','replace','remove','add','name','unit','note','validity','cities','todo']},
+    line:{type:'string'},why:{type:'string'},arte:{type:'integer'},item:{type:'integer'},name:{type:'string'},price:{type:'string'},club:{type:'string'},clubSet:{type:'boolean'},hl:{type:'boolean'},
+    unit:{type:'string'},note:{type:'string'},from:{type:'string'},to:{type:'string'},text:{type:'string'}}}}}};
+// resposta do Claude -> ações no mesmo formato do "Colar alterações" (parseChanges)
+function aiToActs(res){
+  const P=v=>{ const s=String(v||'').trim(); return s?parsePrice(s):null; };
+  const acts=[];
+  for(const x of (res.acoes||[])){
+    const g=S.grids[x.arte-1], it=g&&g.items.find(y=>y.i===x.item), hit=it?{gi:x.arte-1,it,s:1}:null;
+    const a={ai:true,why:x.why||'',line:x.line||'',other:false,header:''};
+    const unit=/KG/i.test(x.unit)?'KG':/UN/i.test(x.unit)?'UND':null;
+    if(x.type==='add'){ const name=String(x.name||'').toUpperCase().trim(); if(!name) continue; const notes=x.note?String(x.note).split(/\s*·\s*/).filter(Boolean):[];
+      Object.assign(a,{type:'add',name,price:P(x.price),club:P(x.club),item:{raw:name,name,unit:unit||'UND',price:P(x.price),club:P(x.club),hl:!!x.hl,note:notes.join(' · '),notes}}); }
+    else if(x.type==='validity'){ if(!/\d/.test(x.from)) continue; Object.assign(a,{type:'validity',from:padDM(x.from),to:padDM(x.to||x.from)}); }
+    else if(x.type==='cities'){ if(!x.text) continue; Object.assign(a,{type:'cities',text:x.text}); }
+    else if(x.type==='todo'){ Object.assign(a,{type:'todo',text:x.text||x.why||x.line,hit,aiGeneral:!hit}); }
+    else { if(!hit){ a.type=x.type==='price'||x.type==='remove'||x.type==='replace'||x.type==='unit'?x.type:'todo'; a.target=x.name||x.line; a.type2='notfound'; a.text=x.text||x.why; acts.push(a); continue; }
+      a.hit=hit;
+      if(x.type==='price'){ Object.assign(a,{type:'price',price:P(x.price),clubSet:!!x.clubSet,club:x.clubSet?P(x.club):undefined,hl:!!x.hl}); }
+      else if(x.type==='replace'){ const name=String(x.name||'').toUpperCase().trim(); if(!name) continue; Object.assign(a,{type:'replace',name,price:P(x.price),club:P(x.club),unit,hl:!!x.hl}); }
+      else if(x.type==='remove'){ a.type='remove'; }
+      else if(x.type==='unit'){ if(!unit) continue; Object.assign(a,{type:'unit',to:unit,aiUnit:true}); }
+      else if(x.type==='name'){ const name=String(x.name||'').toUpperCase().trim(); if(!name||name===it.name) continue; Object.assign(a,{type:'name',name}); }
+      else if(x.type==='note'){ Object.assign(a,{type:'note',note:String(x.note||'').trim()}); }
+      else continue; }
+    acts.push(a);
+  }
+  return acts;
+}
+function aiJobLabel(){ return S.jobTitle||(S.grids.length?outInfo(0).base.replace(/\b(\d{2})-(\d{2})\b/g,'$1/$2'):'')||S.sheetName||''; }
+// "✨ Entender com Claude" dentro do Colar alterações
+async function aiChanges(){
+  const txt=$('#chg-text').value.trim(); if(!txt){ toast('Cole primeiro a mensagem do cliente.','err'); return; }
+  const bt=$('#chg-ai'); bt.disabled=true; const st=$('#chg-aist'); st.textContent='O Claude está lendo a mensagem… (uns 20 a 60 segundos)';
+  try{
+    const res=await aiCall({system:AI_SYS,schema:AI_SCHEMA,content:[{type:'text',text:
+`TRABALHO ABERTO: ${aiJobLabel()}
+
+${aiItemsDump()}
+
+MENSAGEM DE ALTERAÇÃO DO CLIENTE (WhatsApp):
+"""
+${txt}
+"""
+
+Transforme a mensagem em ações sobre as artes acima. Se a mensagem claramente for de OUTRA oferta (outro nome de campanha, outro mercado ou outras datas), escreva em "outra_oferta" o nome da oferta que ela cita e devolva só as ações que fazem sentido aqui. "resumo" = uma frase dizendo o que o cliente pediu.`}]});
+    CHG_ACTS=aiToActs(res); CHG_AI={resumo:res.resumo||'',outra:res.outra_oferta||''};
+    IDB.set('chg.last',{text:$('#chg-text').value,at:Date.now()}).catch(()=>{});
+    renderChg(); st.textContent='';
+  }catch(e){ console.error(e); st.textContent=''; toast('Claude: '+e.message,'err'); }
+  finally{ bt.disabled=false; }
+}
+// arte -> JPEG em base64 (para o Claude olhar)
+async function aiArtB64(gi){ const b=await gridBlob(gi); const bm=await createImageBitmap(b); const c=document.createElement('canvas'); const k=Math.min(1,1400/bm.height); c.width=Math.round(bm.width*k); c.height=Math.round(bm.height*k); c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+  const u=c.toDataURL('image/jpeg',0.86); return u.slice(u.indexOf(',')+1); }
+// "✨ Conferir com Claude": compara as artes (dados + imagens) com o que o cliente mandou
+async function aiCheck(){
+  if(!S.grids.length){ toast('Abra primeiro a planilha.','err'); return; }
+  if(!aiKey()){ aiCfgOpen(); return; }
+  const bt=$('#btn-aichk'); bt.disabled=true; const old=bt.textContent; bt.textContent='Claude conferindo…';
+  try{
+    const src=(S.src&&S.src.lines||[]).filter(l=>String(l).trim()).join('\n').slice(0,60000);
+    const chg=(S.src&&S.src.changes||[]).map((c,k)=>`--- alteração ${k+1} ---\n${c}`).join('\n');
+    const gis=S.grids.map((g,gi)=>gi).filter(gi=>S.grids[gi].items.some(it=>!it.removed));
+    const content=[{type:'text',text:
+`TRABALHO ABERTO: ${aiJobLabel()}
+
+O QUE O CLIENTE MANDOU (planilha ou texto, linha por linha; ★ = linha pintada de amarelo = destaque):
+"""
+${src||'(não tenho o texto original)'}
+"""
+${chg?`\nALTERAÇÕES QUE O CLIENTE MANDOU DEPOIS (valem por cima do texto acima):\n"""\n${chg}\n"""\n`:''}
+O QUE ESTÁ NAS ARTES AGORA:
+${aiItemsDump()}
+
+A seguir vêm as imagens das artes prontas, na ordem.`}];
+    for(const gi of gis){ content.push({type:'text',text:`Imagem da ARTE ${gi+1}:`}); content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await aiArtB64(gi)}}); }
+    content.push({type:'text',text:
+`Confira as artes como um revisor cuidadoso:
+1) Compare cada produto das artes com o que o cliente mandou (e as alterações): nome/descrição, tamanho, preço, clube, unidade (KG/UND), limite e observações, destaque, produto faltando ou sobrando, validade e tarja. Para cada diferença, devolva a ação que corrige (price, name, unit, note, add, remove, validity, cities).
+2) Olhe as imagens: preço ou texto cortado, sobreposto, ilegível, foto que não combina com o produto, preço desenhado diferente do dado. Isso vira "todo" no produto (ou arte=0/item=-1 se for geral).
+Não aponte diferenças de acento, maiúsculas, abreviação comum ou ordem das palavras. Se estiver tudo certo, devolva acoes vazia. "resumo" = uma frase com o resultado da conferência.`});
+    const res=await aiCall({system:AI_SYS,schema:AI_SCHEMA,content,maxTokens:32000});
+    CHG_ACTS=aiToActs(res); CHG_AI={resumo:res.resumo||'',outra:'',check:true};
+    $('#chg-text').value=''; $('#changes h3').textContent='Conferência do Claude'; previewChanges.n=null; $('#changes').classList.add('aichk'); $('#changes').showModal(); renderChg();
+  }catch(e){ console.error(e); toast('Claude: '+e.message,'err'); }
+  finally{ bt.disabled=false; bt.textContent=old; }
+}
+// legenda para mandar junto da arte no grupo
+async function copyLegenda(){
+  if(!S.grids.length){ toast('Abra primeiro um trabalho.','err'); return; }
+  const nm=aiJobLabel(); const alt=!!(S.src&&S.src.changes&&S.src.changes.length);
+  const txt=alt?`Alterado, oferta ${nm}`:`Oferta ${nm}`;
+  try{ await navigator.clipboard.writeText(txt); toast('Legenda copiada: “'+txt+'”'); }catch(e){ toast('Legenda: '+txt); }
+}
+// [/CLAUDE]
+
+let CHG_AI=null;
+function aiDescribe(a){
+  const it=a.hit&&a.hit.it, nm=it?`Arte ${a.hit.gi+1} · ${it.name}`:'';
+  let d;
+  if(a.type2==='notfound') d=`Não achei o produto “${a.target||''}” nas artes — faça à mão`;
+  else if(a.type==='name') d=`${nm}: nome → ${a.name}`;
+  else if(a.type==='note') d=`${nm}: observação → ${a.note||'(sem observação)'}`;
+  else if(a.type==='unit') d=`${nm}: unidade → ${a.to}`;
+  else if(a.type==='todo') d=it?`Fica marcado "a fazer" em ${nm}: ${a.text}`:`Aviso geral (faça à mão): ${a.text}`;
+  else d=describeAct(a);
+  return d+(a.why?` — ${a.why}`:'');
+}
 // [VIDEO] ---- início do bloco do chat dos vídeos (não apagar; levar para o código-fonte) ----
 // Botão "Gerar vídeo deste trabalho": guarda os produtos (nome, preços, unidade e a foto já escolhida)
 // em IndexedDB 'gerador-ofertas' / chave 'video:handoff' e abre a página /video/, que lê dali.
@@ -5004,11 +5192,13 @@ window.addEventListener('DOMContentLoaded',async()=>{
   $('#btn-save').onclick=saveAll; $('#in-out').onclick=async()=>{ if(gdClientId()){ try{ const r=await outRoot(false); window.open('https://drive.google.com/drive/folders/'+r.id,'_blank'); }catch(e){ toast('Não consegui entrar no Google Drive: '+e.message,'err'); } return; } try{ await outRoot(true); S.grids.forEach(g=>{ g.savedSig=null; }); updateSaveState(); outLabel(); toast('Pasta escolhida. As artes prontas vão ser gravadas nela.'); }catch(e){} }; outLabel(); $('#btn-dlall').onclick=downloadAll; $('#btn-addgrid').onclick=()=>addGrid(); $('#btn-video').onclick=()=>sendToVideo();
   $('#file-rev').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(!S.grids.length){ toast('Abra primeiro a planilha original.','err'); return; } if(f) applyRevision(f); };
   $('#rev-close').onclick=()=>$('#revision').close();
-  $('#btn-chg').onclick=()=>{ if(!S.grids.length){ toast('Abra primeiro a planilha.','err'); return; } $('#chg-text').value=''; $('#chg-list').innerHTML=''; previewChanges.n=null; $('#changes').showModal(); $('#chg-text').focus();
+  $('#btn-chg').onclick=()=>{ if(!S.grids.length){ toast('Abra primeiro a planilha.','err'); return; } $('#chg-text').value=''; $('#chg-list').innerHTML=''; previewChanges.n=null; CHG_AI=null; $('#chg-aist').textContent=''; $('#changes').classList.remove('aichk'); $('#changes h3').textContent='Alterações do cliente'; $('#changes').showModal(); $('#chg-text').focus();
     IDB.get('chg.last').then(v=>{ if(v&&v.text&&Date.now()-v.at<3*864e5&&!$('#chg-text').value) $('#chg-list').append(el('button',{class:'lnk',onclick:()=>{ $('#chg-text').value=v.text; previewChanges(); }},`Usar de novo o último texto colado (${new Date(v.at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}): “${v.text.trim().slice(0,60)}…”`)); }).catch(()=>{}); };
   $('#chg-text').oninput=()=>{ clearTimeout(previewChanges.t); previewChanges.t=setTimeout(previewChanges,250); };
   $('#chg-cancel').onclick=()=>$('#changes').close();
   $('#chg-apply').onclick=applyChanges;
+  $('#chg-ai').onclick=aiChanges; $('#btn-aichk').onclick=aiCheck; $('#btn-legenda').onclick=copyLegenda;
+  $('#btn-aicfg').onclick=aiCfgOpen; $('#ai-save').onclick=aiCfgSave; $('#ai-cancel').onclick=()=>$('#aicfg').close(); $('#ai-test').onclick=aiCfgTest; $('#ai-forget').onclick=aiCfgForget;
   $('#pk-q').oninput=()=>{ clearTimeout(pickerSearch.t); pickerSearch.t=setTimeout(pickerSearch,250); };
   $('#pk-close').onclick=()=>$('#picker').close();
   $('#zoom').onclick=()=>$('#zoom').close();
