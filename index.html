@@ -338,7 +338,7 @@ body.bankmode main{display:none} body.bankmode #bankview{display:block}
     <figure class="chk"><canvas id="ni-c" width="300" height="300" title="Clique para corrigir à mão" style="cursor:pointer"></canvas><figcaption>Recorte (clique para corrigir à mão)</figcaption></figure>
   </div>
   <div class="nic">
-    <div class="modes"><button data-m="branco">Só fundo branco</button><button data-m="ia">Remover fundo com IA</button><button data-m="orig">Manter como está</button><button id="ni-fix" class="fix" disabled title="Pincel para apagar ou trazer de volta partes do produto">✎ Corrigir à mão</button>
+    <div class="modes"><button data-m="ia" title="Recomendado: a IA entende o produto e tira sombra e reflexo">Recorte com IA</button><button data-m="branco" title="Rápido, sem IA: tira só o fundo branco">Só fundo branco</button><button data-m="orig">Manter como está</button><button id="ni-fix" class="fix" disabled title="Pincel para apagar ou trazer de volta partes do produto">✎ Corrigir à mão</button>
     <label class="sharp"><input type="checkbox" id="ni-sharp"> Melhorar nitidez</label></div>
     <div class="bc"><label>Brilho <input type="range" id="ni-bri" min="-60" max="60" step="1" value="0"><span id="ni-briv">0</span></label><label>Contraste <input type="range" id="ni-con" min="-60" max="60" step="1" value="0"><span id="ni-conv">0</span></label><button class="lnk" id="ni-bcr" title="Voltar brilho e contraste ao original">↺</button></div>
     <div id="ni-st" class="st"></div>
@@ -2795,7 +2795,7 @@ async function openNewImage(gi,it,blob){
   $('#ni-name').value=it.name; $('#ni-prod').textContent=it.raw;
   drawPreview($('#ni-a'),src,'#fff'); drawPreview($('#ni-b'),null);
   $('#ni-save').disabled=true; $('#newimg').showModal();
-  runRemoval('branco');   // fast: white background only; the AI stays one click away
+  runRemoval('ia');   // v153: prévia rápida do fundo branco e, em seguida, o recorte com IA (melhor)
 }
 // brilho e contraste do recorte (foto apagada), aplicados antes de salvar no banco
 function bcCanvas(src,b,c){ if(!b&&!c) return src; const o=document.createElement('canvas'); o.width=src.width; o.height=src.height; const x=o.getContext('2d'); x.drawImage(src,0,0);
@@ -2810,6 +2810,8 @@ async function runRemoval(mode){
   try{
     let raw;
     if(mode==='ia'){
+      // prévia rápida (só fundo branco) enquanto a IA trabalha
+      try{ const q=removeWhiteBg(my.src); if(NI!==my) return; NI.raw=q; NI.edited=false; niFinish(); $('#ni-save').disabled=true; $('#ni-fix').disabled=true; }catch(e){}
       st.textContent='Carregando a IA de recorte… (só demora na primeira vez)';
       const lib=await loadBgLib();
       const rm=lib.removeBackground||lib.default;
@@ -2822,9 +2824,10 @@ async function runRemoval(mode){
     } else { raw=document.createElement('canvas'); raw.width=my.src.width; raw.height=my.src.height; raw.getContext('2d').drawImage(my.src,0,0); }
     if(NI!==my) return;
     NI.raw=raw; NI.edited=false; niFinish();
-    st.textContent= mode==='ia'?'Pronto. Confira o recorte nos dois fundos. Se faltar ou sobrar alguma parte, use "✎ Corrigir à mão".':mode==='branco'?'Pronto (só o fundo branco). Se faltar ou sobrar alguma parte, use "✎ Corrigir à mão" ou "Remover fundo com IA".':'Pronto.';
+    st.textContent= mode==='ia'?'Pronto. Confira o recorte nos dois fundos. Se faltar ou sobrar alguma parte, use "✎ Corrigir à mão".':mode==='branco'?'Pronto (só o fundo branco). Se faltar ou sobrar alguma parte, use "✎ Corrigir à mão" ou "Recorte com IA".':'Pronto.';
   }catch(e){
     console.error(e);
+    if(mode==='ia'&&NI===my&&NI.raw){ niFinish(); st.textContent='Não consegui usar a IA ('+e.message+'). Ficou o recorte só do fundo branco; confira ou verifique a internet.'; return; }
     st.textContent= mode==='ia'?'Não consegui usar a IA ('+e.message+'). Tente "Só fundo branco" ou verifique a internet.':'Erro: '+e.message;
   }
 }
@@ -2934,22 +2937,7 @@ function refineCut(src,cut){
   const med=k=>{ const v=bp.map(p=>S[p*4+k]).sort((a,b)=>a-b); return v[v.length>>1]; }; const bg=[med(0),med(1),med(2)];
   const dist=p=>Math.abs(S[p*4]-bg[0])+Math.abs(S[p*4+1]-bg[1])+Math.abs(S[p*4+2]-bg[2]);
   const near=bp.filter(p=>dist(p)<40).length/bp.length; if(near<0.85) return cut;
-  const seen=whiteBgMask(S,W,H,1), q=new Int32Array(W*H); let qh=0, qt=0;   // v147: mesmo fundo branco esperto
-  // shadows: grey areas the AI already removed, connected to the background, are background too
-  const sat=p=>Math.max(S[p*4],S[p*4+1],S[p*4+2])-Math.min(S[p*4],S[p*4+1],S[p*4+2]);
-  const sh=new Uint8Array(W*H); qh=0; qt=0;
-  for(let p=0;p<W*H;p++) if(seen[p]){ sh[p]=1; q[qt++]=p; }
-  const push2=p=>{ if(!sh[p]&&C[p*4+3]<40&&sat(p)<30){ sh[p]=1; q[qt++]=p; } };
-  while(qh<qt){ const p=q[qh++], px=p%W; if(px>0) push2(p-1); if(px<W-1) push2(p+1); if(p>=W) push2(p-W); if(p<W*(H-1)) push2(p+W); }
-  for(let p=0;p<W*H;p++){ const a=C[p*4+3]/255, i=p*4;
-    let v;
-    if(seen[p]||sh[p]) v=a;                                             // reachable from the border: as the AI cut it (never removes more than the AI)
-    else v=1;                                                           // enclosed by the product: keep, even if the AI dropped it
-    C[i]=S[i]; C[i+1]=S[i+1]; C[i+2]=S[i+2]; C[i+3]=Math.round(v*255); }
-  // soft 1px edge where the product meets the flooded background
-  for(let y=1;y<H-1;y++) for(let xx=1;xx<W-1;xx++){ const p=y*W+xx; if(seen[p]) continue; const n=seen[p-1]+seen[p+1]+seen[p-W]+seen[p+W];
-    if(n) C[p*4+3]=Math.min(C[p*4+3],200); }
-  x.putImageData(out,0,0); return c;
+  return removeWhiteBg(src,cut);   // v153: IA + fundo branco juntos (sombra/reflexo fora, partes claras do produto de volta, borda lisa)
 }
 // v147: fundo branco "esperto". 1) acha a cor exata do fundo e o chiado dele pela borda da foto; 2) apaga só o que é
 // quase igual a ela e encosta na borda (um rótulo branco-gelo que toca o fundo não vaza mais); frestas estreitas
@@ -2997,49 +2985,110 @@ function whiteBgMask(d,W,H,u){
   return bg;
 }
 function cut0(C,p){ return C[p*4+3]; }
-function removeWhiteBg(src){
-  // 1) fotos pequenas (Google) são ampliadas antes: o contorno sai liso em vez de serrilhado
-  const mx0=Math.max(src.width,src.height), up=mx0>2000?2000/mx0:Math.max(1,Math.min(2.5,1200/mx0));   // fotos enormes são reduzidas (memória)
+// ===== v153: recorte novo (fundo branco + IA opcional) =====
+function cutBgColor(d,W,H){
+  const sat=i=>Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2]);
+  const bp=[]; const stp=Math.max(1,Math.floor((W+H)/1600));
+  for(let i=0;i<W;i+=stp) bp.push(i,(H-1)*W+i); for(let y=0;y<H;y+=stp) bp.push(y*W,y*W+W-1);
+  const op=bp.filter(p=>d[p*4+3]>=8), lt=op.filter(p=>{ const i=p*4; return d[i]>200&&d[i+1]>200&&d[i+2]>200&&sat(i)<24; });
+  if(lt.length<Math.max(8,op.length*0.3)) return [255,255,255];
+  const med=a=>{ a.sort((x,y)=>x-y); return a[a.length>>1]; };
+  return [0,1,2].map(k=>med(lt.map(p=>d[p*4+k])));
+}
+// máscara do objeto (1 = produto) na resolução de trabalho. ai = alfa da IA (Uint8, mesma resolução) ou null
+function cutObjectMask(d,W,H,ai){
+  const N=W*H, flood=whiteBgMask(d,W,H,1), bc=cutBgColor(d,W,H), q=new Int32Array(N);
+  const mx=Math.max(W,H);
+  const sat=p=>{ const i=p*4; return Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2]); };
+  const mn=p=>{ const i=p*4; return Math.min(d[i],d[i+1],d[i+2]); };
+  const nb=(p,f)=>{ const px=p%W; if(px>0) f(p-1); if(px<W-1) f(p+1); if(p>=W) f(p-W); if(p<N-W) f(p+W); };
+  let M=new Uint8Array(N); for(let p=0;p<N;p++) M[p]=flood[p]?0:1;
+  if(ai){
+    // IA manda; mas partes que a IA largou e que não são fundo branco voltam se forem "de produto" (cor forte) ou fechadas pelo produto
+    for(let p=0;p<N;p++) M[p]=(!flood[p]&&ai[p]>=110)?1:0;
+    const lab=new Int32Array(N); let nl=0;
+    for(let p0=0;p0<N;p0++){ if(flood[p0]||M[p0]||lab[p0]) continue; nl++; let qh=0,qt=0; q[qt++]=p0; lab[p0]=nl; let n=0,st=0,tf=0,tm=0;
+      while(qh<qt){ const p=q[qh++]; n++; if(sat(p)>=55||mn(p)<70) st++;
+        nb(p,o=>{ if(flood[o]) tf++; else if(M[o]) tm++; else if(!lab[o]){ lab[o]=nl; q[qt++]=o; } }); }
+      if(tf===0||st>=n*0.2){ for(let i=0;i<qt;i++) M[q[i]]=2; } }
+    for(let p=0;p<N;p++) if(M[p]===2) M[p]=1;
+  }
+  // sombras, reflexos e beirada clara: faixas claras e sem cor que ligam o fundo ao produto
+  const faint=p=>M[p]&&mn(p)>=105&&sat(p)<=42&&!(ai&&ai[p]>=200);
+  const dF=new Int32Array(N).fill(-1); let qh=0,qt=0;
+  for(let p=0;p<N;p++) if(M[p]&&faint(p)){ let t=0; nb(p,o=>{ if(!M[o]) t=1; }); if(t){ dF[p]=1; q[qt++]=p; } }
+  while(qh<qt){ const p=q[qh++]; nb(p,o=>{ if(dF[o]<0&&faint(o)){ dF[o]=dF[p]+1; q[qt++]=o; } }); }
+  const T=Math.max(4,Math.round(mx*0.045));
+  const lab=new Int32Array(N); let nl=0;
+  for(let p0=0;p0<N;p0++){ if(dF[p0]<0||lab[p0]) continue; nl++; qh=0; qt=0; q[qt++]=p0; lab[p0]=nl; let md=0;
+    while(qh<qt){ const p=q[qh++]; if(dF[p]>md) md=dF[p]; nb(p,o=>{ if(dF[o]>=0&&!lab[o]){ lab[o]=nl; q[qt++]=o; } }); }
+    if(md<=T){ for(let i=0;i<qt;i++) M[q[i]]=0; } }
+  // ilhas soltas pequenas saem; buracos pequenos fecham
+  { const lab2=new Int32Array(N); let n2=0; const sz=[0]; let big=0;
+    for(let p0=0;p0<N;p0++){ if(!M[p0]||lab2[p0]) continue; n2++; qh=0; qt=0; q[qt++]=p0; lab2[p0]=n2;
+      while(qh<qt){ const p=q[qh++]; nb(p,o=>{ if(M[o]&&!lab2[o]){ lab2[o]=n2; q[qt++]=o; } }); } sz.push(qt); if(qt>big) big=qt; }
+    const lim=Math.max(30,big*0.004); for(let p=0;p<N;p++) if(M[p]&&sz[lab2[p]]<lim) M[p]=0; }
+  M.bc=bc; return M;
+}
+function cutSmooth(src,M,w,h,ai){
+  // amplia a foto e a máscara; a máscara é alisada (curvas em vez de degraus) e a beirada recebe a cor de dentro
+  const mx0=Math.max(src.width,src.height), up=mx0>1600?1600/mx0:Math.max(1,Math.min(3,1400/mx0));
   const W=Math.max(1,Math.round(src.width*up)), H=Math.max(1,Math.round(src.height*up)), N=W*H;
   const c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d',{willReadFrequently:true}); x.imageSmoothingQuality='high'; x.drawImage(src,0,0,W,H);
   const img=x.getImageData(0,0,W,H), d=img.data;
-  // 2) fundo (v147): só o que é quase igual à cor do fundo e encosta na borda — ver whiteBgMask
-  const seen=whiteBgMask(d,W,H,up), q=new Int32Array(N); let qh=0, qt=0;
-  { let any=0; for(let p=0;p<N;p+=3) if(seen[p]){ any=1; break; } if(!any) return c; }   // não tem fundo branco: devolve como veio
-  const k=Math.max(1,Math.round(Math.max(W,H)/900));        // "1 pixel" na escala desta foto
-  // 3) máscara: encolhe um pouco (tira a beirada branca), alisa e dá contraste — como "Selecionar e mascarar" do Photoshop
-  let m=new Uint8Array(N); for(let p=0;p<N;p++) m[p]=seen[p]?0:1;
-  const erode=(a,n)=>{ for(let t=0;t<n;t++){ const b=new Uint8Array(a); for(let y=0;y<H;y++) for(let xx=0;xx<W;xx++){ const p=y*W+xx; if(!a[p]) continue;
-        if(xx===0||xx===W-1||y===0||y===H-1||!a[p-1]||!a[p+1]||!a[p-W]||!a[p+W]) b[p]=0; } a=b; } return a; };
-  const u=Math.max(k,up), eN=Math.max(1,Math.round(1.2*u)), cN=Math.round(2.4*u)+1, bR=Math.max(1,Math.round(0.8*u));
-  { // ilhas soltas minúsculas (sujeira do JPEG em volta do produto) saem
-    const lab=new Int32Array(N); let nl=0; const sizes=[0]; let tot=0;
-    for(let p0=0;p0<N;p0++){ if(!m[p0]||lab[p0]) continue; nl++; let n=0; qh=0; qt=0; q[qt++]=p0; lab[p0]=nl;
-      while(qh<qt){ const p=q[qh++], px=p%W; n++; if(px>0&&m[p-1]&&!lab[p-1]){ lab[p-1]=nl; q[qt++]=p-1; } if(px<W-1&&m[p+1]&&!lab[p+1]){ lab[p+1]=nl; q[qt++]=p+1; } if(p>=W&&m[p-W]&&!lab[p-W]){ lab[p-W]=nl; q[qt++]=p-W; } if(p<N-W&&m[p+W]&&!lab[p+W]){ lab[p+W]=nl; q[qt++]=p+W; } }
-      sizes.push(n); tot+=n; }
-    const lim=Math.max(40*u*u,tot*0.0004); for(let p=0;p<N;p++) if(m[p]&&sizes[lab[p]]<lim) m[p]=0; }
-  const m1=erode(m,eN);
+  const mc=document.createElement('canvas'); mc.width=w; mc.height=h; const mx=mc.getContext('2d'); const mi=mx.createImageData(w,h);
+  for(let p=0;p<w*h;p++){ const v=M[p]?255:0; mi.data[p*4]=mi.data[p*4+1]=mi.data[p*4+2]=v; mi.data[p*4+3]=255; }
+  mx.putImageData(mi,0,0);
+  const m2=document.createElement('canvas'); m2.width=W; m2.height=H; const x2=m2.getContext('2d',{willReadFrequently:true}); x2.imageSmoothingEnabled=true; x2.imageSmoothingQuality='high';
+  x2.drawImage(mc,0,0,W,H); const md=x2.getImageData(0,0,W,H).data;
+  const s=W/w; // pixels da máscara -> pixels de saída
   const blur=(a,r)=>{ const o=new Float32Array(N), t=new Float32Array(N), n=2*r+1;
-    for(let y=0;y<H;y++){ let s=0; const o0=y*W; for(let i=-r;i<=r;i++) s+=a[o0+Math.min(W-1,Math.max(0,i))]; for(let xx=0;xx<W;xx++){ t[o0+xx]=s/n; s+=a[o0+Math.min(W-1,xx+r+1)]-a[o0+Math.max(0,xx-r)]; } }
-    for(let xx=0;xx<W;xx++){ let s=0; for(let i=-r;i<=r;i++) s+=t[Math.min(H-1,Math.max(0,i))*W+xx]; for(let y=0;y<H;y++){ o[y*W+xx]=s/n; s+=t[Math.min(H-1,y+r+1)*W+xx]-t[Math.max(0,y-r)*W+xx]; } }
+    for(let y=0;y<H;y++){ let sm=0; const o0=y*W; for(let i=-r;i<=r;i++) sm+=a[o0+Math.min(W-1,Math.max(0,i))]; for(let xx=0;xx<W;xx++){ t[o0+xx]=sm/n; sm+=a[o0+Math.min(W-1,xx+r+1)]-a[o0+Math.max(0,xx-r)]; } }
+    for(let xx=0;xx<W;xx++){ let sm=0; for(let i=-r;i<=r;i++) sm+=t[Math.min(H-1,Math.max(0,i))*W+xx]; for(let y=0;y<H;y++){ o[y*W+xx]=sm/n; sm+=t[Math.min(H-1,y+r+1)*W+xx]-t[Math.max(0,y-r)*W+xx]; } }
     return o; };
-  let f=blur(Float32Array.from(m1),bR); f=blur(f,bR); f=blur(f,Math.max(1,bR-1));
-  const al=new Float32Array(N); for(let p=0;p<N;p++){ let v=(f[p]-0.38)/0.34; v=v<0?0:v>1?1:v; al[p]=v*v*(3-2*v); }
-  // 4) cor da beirada: onde a borda ficou mais clara que o miolo (contaminada pelo branco), puxa a cor de dentro
-  const core=erode(m1,cN), known=new Uint8Array(core), R=new Float32Array(N), G=new Float32Array(N), B=new Float32Array(N);
-  for(let p=0;p<N;p++) if(core[p]){ R[p]=d[p*4]; G[p]=d[p*4+1]; B[p]=d[p*4+2]; }
-  const mk=new Uint8Array(N); let front=[]; for(let y=1;y<H-1;y++) for(let xx=1;xx<W-1;xx++){ const p=y*W+xx; if(!known[p]&&(known[p-1]||known[p+1]||known[p-W]||known[p+W])) front.push(p); }
-  for(let t=0;t<cN+eN+3*bR+4&&front.length;t++){ const add=[];
+  let f=new Float32Array(N); for(let p=0;p<N;p++) f[p]=md[p*4]/255;
+  const bR=Math.max(1,Math.round(0.45*s)); f=blur(f,bR); f=blur(f,bR);
+  // contraste: borda com ~1 px (na foto original) de suavização; centro um pouco para dentro tira a beirada clara
+  const wdt=Math.min(0.42,0.9/s+0.12), c0=0.56;
+  const al=new Float32Array(N); for(let p=0;p<N;p++){ let v=(f[p]-c0)/wdt+0.5; v=v<0?0:v>1?1:v; al[p]=v*v*(3-2*v); }
+  // cor da beirada: puxa a cor de dentro (sem branco do fundo misturado)
+  const bc=M.bc||[255,255,255];
+  const known=new Uint8Array(N); for(let p=0;p<N;p++) known[p]=f[p]>0.9?1:0;
+  // encolhe o "conhecido" ~1,5 px da foto original
+  { const er=Math.max(1,Math.round(1.5*s)); let a=known; for(let t=0;t<er;t++){ const b=new Uint8Array(a); for(let y=1;y<H-1;y++) for(let xx=1;xx<W-1;xx++){ const p=y*W+xx; if(a[p]&&(!a[p-1]||!a[p+1]||!a[p-W]||!a[p+W])) b[p]=0; } a=b; } known.set(a); }
+  const R=new Float32Array(N), G=new Float32Array(N), B=new Float32Array(N);
+  for(let p=0;p<N;p++) if(known[p]){ R[p]=d[p*4]; G[p]=d[p*4+1]; B[p]=d[p*4+2]; }
+  let front=[]; for(let y=1;y<H-1;y++) for(let xx=1;xx<W-1;xx++){ const p=y*W+xx; if(!known[p]&&al[p]>0.003&&(known[p-1]||known[p+1]||known[p-W]||known[p+W])) front.push(p); }
+  const lim=Math.round(4*s)+4; const mark=new Uint8Array(N);
+  for(let t=0;t<lim&&front.length;t++){ const add=[];
     for(const p of front){ if(known[p]) continue; let n=0,r=0,g=0,b=0; for(const o of [p-1,p+1,p-W,p+W,p-W-1,p-W+1,p+W-1,p+W+1]){ if(o>=0&&o<N&&known[o]===1){ n++; r+=R[o]; g+=G[o]; b+=B[o]; } }
       if(n){ R[p]=r/n; G[p]=g/n; B[p]=b/n; add.push(p); } }
-    const nx=[]; for(const p of add){ known[p]=2; } for(const p of add){ known[p]=1; const px=p%W; for(const o of [p-1,p+1,p-W,p+W]){ if(o>=0&&o<N&&!known[o]&&mk[o]!==t+1&&Math.abs((o%W)-px)<=1){ mk[o]=t+1; nx.push(o); } } }
+    for(const p of add) known[p]=2; const nx=[];
+    for(const p of add){ known[p]=1; for(const o of [p-1,p+1,p-W,p+W]){ if(o>W&&o<N-W&&!known[o]&&!mark[o]&&al[o]>0.003){ mark[o]=1; nx.push(o); } } }
     front=nx; }
   for(let p=0;p<N;p++){ const i=p*4, a=al[p];
-    if(a<=0.004){ d[i+3]=0; continue; }
-    if(!core[p]&&known[p]){ const lo=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2], le=0.299*R[p]+0.587*G[p]+0.114*B[p]; let t=(lo-le-6)/34; t=t<0?0:t>1?1:t; if(a<0.98) t=Math.max(t,(1-a)*((lo>le)?1:0));
-      if(t>0){ d[i]=d[i]+(R[p]-d[i])*t; d[i+1]=d[i+1]+(G[p]-d[i+1])*t; d[i+2]=d[i+2]+(B[p]-d[i+2])*t; } }
+    if(a<=0.003){ d[i+3]=0; continue; }
+    if(f[p]<=0.9&&known[p]){ // beirada: tira o branco do fundo da cor (desmistura) e puxa para a cor de dentro
+      const lo=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2], le=0.299*R[p]+0.587*G[p]+0.114*B[p];
+      let t=Math.max(1-a,(lo-le-4)/30); t=t<0?0:t>1?1:t;
+      d[i]+= (R[p]-d[i])*t; d[i+1]+=(G[p]-d[i+1])*t; d[i+2]+=(B[p]-d[i+2])*t; }
     d[i+3]=Math.round(d[i+3]*a); }
   x.putImageData(img,0,0); return c;
+}
+function cutWork(src,aiCut){
+  const mx0=Math.max(src.width,src.height), s=Math.min(1,900/mx0);
+  const w=Math.max(1,Math.round(src.width*s)), h=Math.max(1,Math.round(src.height*s));
+  const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d',{willReadFrequently:true}); x.imageSmoothingQuality='high'; x.drawImage(src,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data; let ai=null;
+  if(aiCut){ x.clearRect(0,0,w,h); x.drawImage(aiCut,0,0,w,h); const a=x.getImageData(0,0,w,h).data; ai=new Uint8Array(w*h); for(let p=0;p<w*h;p++) ai[p]=a[p*4+3]; }
+  return {d,w,h,ai};
+}
+function removeWhiteBg(src,aiCut){
+  const {d,w,h,ai}=cutWork(src,aiCut);
+  const M=cutObjectMask(d,w,h,ai);
+  let any=0; for(let p=0;p<w*h;p++) if(!M[p]){ any=1; break; }
+  if(!any&&!ai){ const c=document.createElement('canvas'); c.width=src.width; c.height=src.height; c.getContext('2d').drawImage(src,0,0); return c; }
+  return cutSmooth(src,M,w,h,ai);
 }
 function enhance(src){
   // upscale small images and apply a light unsharp mask
@@ -3270,7 +3319,7 @@ async function bvCutout(blob,name,label){
     $('#ni-name').value=name||''; $('#ni-prod').textContent=label||''; $('#newimg').classList.add('bkmode');
     drawPreview($('#ni-a'),src,'#fff'); drawPreview($('#ni-b'),null); $('#ni-save').disabled=true; $('#ni-save').textContent='Usar este recorte';
     const d=$('#newimg'); const done=()=>{ d.removeEventListener('close',done); d.classList.remove('bkmode'); $('#ni-save').textContent='Salvar no banco e usar'; if(NI&&NI.bankCb===res) NI=null; res(null); };
-    d.addEventListener('close',done); d.showModal(); runRemoval('branco');
+    d.addEventListener('close',done); d.showModal(); runRemoval('ia');
   });
 }
 
