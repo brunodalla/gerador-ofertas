@@ -338,7 +338,7 @@ body.bankmode main{display:none} body.bankmode #bankview{display:block}
     <figure class="chk"><canvas id="ni-c" width="300" height="300" title="Clique para corrigir à mão" style="cursor:pointer"></canvas><figcaption>Recorte (clique para corrigir à mão)</figcaption></figure>
   </div>
   <div class="nic">
-    <div class="modes"><button data-m="ia" title="Recomendado: a IA entende o produto e tira sombra e reflexo">Recorte com IA</button><button data-m="branco" title="Rápido, sem IA: tira só o fundo branco">Só fundo branco</button><button data-m="orig">Manter como está</button><button id="ni-fix" class="fix" disabled title="Pincel para apagar ou trazer de volta partes do produto">✎ Corrigir à mão</button>
+    <div class="modes"><button data-m="branco" title="Rápido, sem IA: tira só o fundo branco">Só fundo branco</button><button data-m="ia" title="A IA entende o produto e tira sombra e reflexo (demora um pouco)">Recorte com IA</button><button data-m="orig">Manter como está</button><button id="ni-fix" class="fix" disabled title="Pincel para apagar ou trazer de volta partes do produto">✎ Corrigir à mão</button>
     <label class="sharp"><input type="checkbox" id="ni-sharp"> Melhorar nitidez</label></div>
     <div class="bc"><label>Brilho <input type="range" id="ni-bri" min="-60" max="60" step="1" value="0"><span id="ni-briv">0</span></label><label>Contraste <input type="range" id="ni-con" min="-60" max="60" step="1" value="0"><span id="ni-conv">0</span></label><button class="lnk" id="ni-bcr" title="Voltar brilho e contraste ao original">↺</button></div>
     <div id="ni-st" class="st"></div>
@@ -2795,7 +2795,7 @@ async function openNewImage(gi,it,blob){
   $('#ni-name').value=it.name; $('#ni-prod').textContent=it.raw;
   drawPreview($('#ni-a'),src,'#fff'); drawPreview($('#ni-b'),null);
   $('#ni-save').disabled=true; $('#newimg').showModal();
-  runRemoval('ia');   // v153: prévia rápida do fundo branco e, em seguida, o recorte com IA (melhor)
+  runRemoval('branco');   // v153b: abre rápido no fundo branco; a IA só quando o Bruno clicar
 }
 // brilho e contraste do recorte (foto apagada), aplicados antes de salvar no banco
 function bcCanvas(src,b,c){ if(!b&&!c) return src; const o=document.createElement('canvas'); o.width=src.width; o.height=src.height; const x=o.getContext('2d'); x.drawImage(src,0,0);
@@ -3319,7 +3319,7 @@ async function bvCutout(blob,name,label){
     $('#ni-name').value=name||''; $('#ni-prod').textContent=label||''; $('#newimg').classList.add('bkmode');
     drawPreview($('#ni-a'),src,'#fff'); drawPreview($('#ni-b'),null); $('#ni-save').disabled=true; $('#ni-save').textContent='Usar este recorte';
     const d=$('#newimg'); const done=()=>{ d.removeEventListener('close',done); d.classList.remove('bkmode'); $('#ni-save').textContent='Salvar no banco e usar'; if(NI&&NI.bankCb===res) NI=null; res(null); };
-    d.addEventListener('close',done); d.showModal(); runRemoval('ia');
+    d.addEventListener('close',done); d.showModal(); runRemoval('branco');
   });
 }
 
