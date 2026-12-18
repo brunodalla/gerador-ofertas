@@ -261,7 +261,7 @@ body.bankmode main{display:none} body.bankmode #bankview{display:block}
       <div class="acts"><button class="btn pri desk" id="btn-dir">Abrir pasta ELEMENTOS</button><button class="lnk desk" id="btn-dir2">outra pasta</button>
       <label class="btn">ou enviar .xlsx<input type="file" id="file-xlsx" accept=".xlsx,.docx,.odt"></label><button class="btn" id="btn-paste">Colar texto das ofertas</button><button class="btn" id="btn-jobs" title="Reabrir um trabalho já feito, mesmo sem a planilha">Trabalhos anteriores</button><button class="btn" id="btn-week" title="O que cada mercado costuma pedir em cada dia da semana e o que já foi feito">📅 Semana</button><button class="lnk" id="btn-aicfg" title="Chave e modelo do Claude (fica só neste navegador)">Claude…</button></div>
       <select id="in-xlsx" hidden style="width:100%"></select>
-      <label class="tplrow">Modelo<select id="in-cli" title="Mercado" style="flex:0 0 38%"></select><select id="in-tpl" title="Arte deste mercado"></select></label>
+      <label class="tplrow">Modelo<select id="in-cli" title="Mercado" style="flex:0 0 38%"></select><select id="in-tpl" title="Arte deste mercado"></select></label><div style="text-align:right;margin-top:4px"><button class="lnk" id="btn-myt" title="Monte um modelo seu: fundo, logos, cores, tarja e fontes, com o estilo de preço de um modelo pronto">+ Criar ou editar modelo</button></div>
       <label class="tplrow">Nome<input id="in-jobname" placeholder="Nome desta oferta (ex.: Proner Ofertão 28/10)" disabled></label>
       <span class="st" id="st-dir"></span><span class="st" id="st-sheet">Também dá para arrastar a planilha para esta janela.</span>
     </div>
@@ -376,6 +376,17 @@ body.bankmode main{display:none} body.bankmode #bankview{display:block}
 .wk-it{display:flex;flex-direction:column;gap:2px;text-align:left;padding:7px 8px;border-radius:9px;border:1px solid var(--line2);border-left:4px solid var(--warn);background:var(--card);color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
 .wk-it:hover{border-color:var(--or)} .wk-it b{font-size:12.5px} .wk-it small{color:var(--mut);font-size:11px} .wk-it.done{border-left-color:var(--ok)} .wk-it.late{border-left-color:var(--bad)} .wk-it.skip{opacity:.45;border-left-color:var(--line2)} .wk-it.extra{border-left-color:var(--mut)}
 .wk-sk{align-self:flex-end;font-size:11px} @media (max-width:900px){ .wk-grid{grid-template-columns:1fr} .wk-col{min-height:0} }</style>
+<dialog id="mytdlg"><div class="myt-wrap"><div class="myt-left"><div class="myt-head"><h3 style="margin:0">Criar modelo</h3><span style="flex:1"></span><button class="btn" id="myt-cancel">Cancelar</button><button class="btn pri" id="myt-save">Salvar modelo</button></div><div id="myt-form"></div></div>
+<div class="myt-right"><div id="myt-tabs" class="myt-tabs"><button class="myt-opt on" data-k="grid">Grade</button><button class="myt-opt" data-k="capa">Capa</button></div><canvas id="myt-cv" width="1080" height="1920"></canvas><div class="st">Prévia ao vivo. Se houver um trabalho aberto, ela usa os produtos e as fotos dele.</div></div></div></dialog>
+<style>#mytdlg{max-width:min(1500px,97vw)} .myt-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,40%);gap:16px;padding:14px 16px;max-height:92vh}
+.myt-left{overflow:auto;max-height:88vh;padding-right:4px} .myt-head{display:flex;gap:10px;align-items:center;margin-bottom:10px;position:sticky;top:0;background:var(--card);z-index:2;padding:4px 0}
+.myt-card{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px} .myt-card h3{margin:0 0 6px;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;display:flex;gap:8px;align-items:center}
+.myt-card h3 b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--or);color:#fff;font-size:11px}
+.myt-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0;color:var(--mut);font-size:13px} .myt-col{display:inline-flex;gap:6px;align-items:center} .myt-col input[type=color]{width:34px;height:26px;padding:0;border-radius:6px}
+.myt-opt{border:1px solid var(--line2);background:var(--card2);color:var(--ink);border-radius:99px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer} .myt-opt.on{background:var(--or);border-color:var(--or);color:#fff}
+.myt-up{border:1.5px dashed var(--line2);border-radius:10px;padding:8px 12px;color:var(--ink);cursor:pointer} .myt-up:hover{border-color:var(--or)}
+.myt-right{text-align:center} .myt-tabs{display:flex;gap:6px;justify-content:center;margin-bottom:8px} .myt-tabs[hidden]{display:none} #myt-cv{max-width:100%;max-height:80vh;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45);background:#222;touch-action:none}
+@media (max-width:900px){ .myt-wrap{grid-template-columns:1fr;max-height:none} .myt-left{max-height:none} .myt-right{order:-1} #myt-cv{max-height:55vh} }</style>
 <dialog id="jobs"><div style="padding:16px 18px;width:min(820px,92vw)"><h3 style="margin:0 0 6px">Trabalhos anteriores</h3><div class="st">Tudo o que você fez fica guardado aqui, mesmo depois de apagar a planilha. Abra o trabalho, cole as alterações do cliente e salve de novo.</div>
 <div id="jobs-list" style="max-height:60vh;overflow:auto;margin:10px 0"></div><div class="nia"><button class="btn" id="jobs-close">Fechar</button></div></div></dialog>
 <dialog id="revision"><div style="padding:16px 18px"><div id="rev-log" class="revlog"></div><div class="nia"><button class="btn pri" id="rev-close">Ok</button></div></div></dialog>
@@ -2018,7 +2029,7 @@ const RCOL={};
 function rasterColor(im){ if(!im) return '#1d4f9f'; if(RCOL[im.src||im.width+'x'+im.height]) return RCOL[im.src||im.width+'x'+im.height];
   try{ const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; const x=c.getContext('2d'); x.drawImage(im,0,0);
     const d=x.getImageData(Math.round(im.width*0.5),Math.round(im.height*0.75),1,1).data; return RCOL[im.src||im.width+'x'+im.height]='rgb('+d[0]+','+d[1]+','+d[2]+')'; }catch(e){ return '#1d4f9f'; } }
-const isProc=T=>T&&T.client==='Proner'&&!T.fixed;
+const isProc=T=>T&&(T.styleClient||T.client)==='Proner'&&!T.fixed;
 function mtx(ctx,t,fam,size){ setFont(ctx,fam,size,0); const m=ctx.measureText(t); return {w:m.width,asc:m.actualBoundingBoxAscent,desc:m.actualBoundingBoxDescent}; }
 function procStyle(st){
   const P=st.parts; const big=P.int.runs.reduce((a,r)=>r.size>a.size?r:a,P.int.runs[0]); const F0=big.size;
@@ -2695,7 +2706,7 @@ function renderFixed(ctx,A,T,data){
 let PINS=null;   // arrumação guardada da arte que está sendo desenhada (data.pins)
 let HITS=[];   // clickable areas of the last render (drag on the preview)
 function renderReplay(ctx,A,T,data){
-  CUR_T=T; HITS=[]; PINS=data.pins||null; procLayout.auto=T.namePos||'side'; NAMECASE=data.nameCase||(T.client==='Proner'?'title':'auto'); NAMESIZE=data.nameSize||T.nameSize||1; PRICESIZE=data.priceSize||1; ARTINK=data.ink||null;
+  CUR_T=T; HITS=[]; PINS=data.pins||null; procLayout.auto=T.namePos||'side'; NAMECASE=data.nameCase||((T.styleClient||T.client)==='Proner'?'title':'auto'); NAMESIZE=data.nameSize||T.nameSize||1; PRICESIZE=data.priceSize||1; ARTINK=data.ink||null;
   if(T.fixed) return renderFixed(ctx,A,T,data);
   const bd=bdById(T,data.bd)||chooseBd(T,data.kind,!!data.band,data.title,data.validity);
   if(ctx.canvas.width!==bd.W||ctx.canvas.height!==bd.H){ ctx.canvas.width=bd.W; ctx.canvas.height=bd.H; }
@@ -3808,7 +3819,7 @@ const JOBS={dir:null,timer:null,memTimer:null};
 const jobFile=name=>safeFileName(String(name).replace(/\.(xlsx|docx|odt)$/i,''))+'.json';
 async function jobsSetDir(d,label){
   JOBS.dir=d; setStatus('st-google',label,true);
-  await memPull();
+  await memPull(); try{ await mytPull(); }catch(e){ console.warn('modelos do Drive',e); }
   // trabalhos que só existem neste navegador sobem para a pasta
   try{ const have=new Map(); for await (const [n,h] of d.entries()) if(h.kind==='file') have.set(n,h);
     for(const k of await IDB.keys('job:')){ const j=await IDB.get(k); if(!j||!j.grids) continue; const n=jobFile(k.slice(4)); const h=have.get(n);
@@ -3971,6 +3982,195 @@ async function openJobsDialog(){
   }
   draw();
 }
+// ---- v165: criador de modelos ("+ Criar modelo") ----
+// O Bruno escolhe de qual modelo pronto vem o ESTILO (caixa de preço, clube, limite, grade) e monta o visual:
+// fundo (cor, degradê ou imagem), logos, cores dos quadros, tarja, fontes e se tem capa. O app clona o modelo base
+// (e as versões escondidas dele: more/over/byCount), desenha os fundos novos num canvas e registra em window.TPLS.
+// Guardado em IDB 'mytpl' e no Drive em "Ofertas anteriores/_modelos.json" (vale no celular também).
+const MYT={list:[],imgs:{},hits:{},prev:0,ed:null,o:null,kind:'grid',timer:null,busy:false,again:false};
+const MYT_FONTS=[['AntonX','Anton','Anton-Regular'],['MontBk','Montserrat Black','Montserrat-Black'],['MontXB','Montserrat ExtraBold','Montserrat-ExtraBold'],['MontB','Montserrat Bold','Montserrat-Bold'],
+  ['MontSB','Montserrat SemiBold','Montserrat-SemiBold'],['PopBk','Poppins Black','Poppins-Black'],['Alfa','Alfa Slab One','AlfaSlabOne-Regular'],['BebasB','Bebas Neue','BebasNeue-Bold'],
+  ['Lilita','Lilita One','LilitaOne'],['BerlinSDB','Berlin Sans','BerlinSansFBDemi-Bold'],['OpenXB','Open Sans ExtraBold','OpenSans-ExtraBold'],['OpenB','Open Sans Bold','OpenSans-Bold'],['LatoR','Lato','Lato-Regular']];
+const mytPS=f=>(MYT_FONTS.find(x=>x[0]===f)||MYT_FONTS[0])[2];
+const mytRgb=h=>{ h=String(h||'#000').replace('#',''); if(h.length===3) h=h.split('').map(c=>c+c).join(''); return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16)||0); };
+const mytLum=c=>0.299*c[0]+0.587*c[1]+0.114*c[2];
+const mytShade=(h,k)=>hexOf(mytRgb(h).map(v=>v*k));
+function mytPal(h){ const c=mytRgb(h), l=mytLum(c); const warm=l<150?c.map(v=>v+(255-v)*0.35):c; const k=Math.min(1,70/Math.max(1,l)); return {main:hexOf(c),warm:hexOf(warm),dark:hexOf(c.map(v=>v*k))}; }
+function mytDefaults(){ return {base:'pro_detona',bgMode:'grad',bg1:'#0b3d91',bg2:'#1e88e5',bgImg:null,foot:'#0a2a66',footOn:true,logoM:null,logoO:null,lm:{s:1,x:0,y:0},lo:{s:1,x:0,y:0},
+  light1:'#ffffff',light2:'#eef3fb',hl:'#ffcc00',band:'#d32f2f',bandFont:'AntonX',bandText:'#ffffff',footText:'#ffffff',nameFont:'',priceFont:'',capa:true,n:6}; }
+const mytFirst=l=>[...l.filter(T=>T.custom),...l.filter(T=>!T.custom)];   // na hora de reconhecer a oferta, os modelos do Bruno vêm primeiro
+const MYT_ACC={A:'[AÁÀÂÃ]',E:'[EÉÊ]',I:'[IÍ]',O:'[OÓÔÕ]',U:'[UÚÜ]',C:'[CÇ]'};
+const mytRx=name=>unacc(name).replace(/[^A-Z0-9 ]/g,' ').trim().split(/\s+/).filter(Boolean).map(w=>w.split('').map(ch=>MYT_ACC[ch]||ch).join('')).join('\\s*');
+async function mytImg(src){ if(!src) return null; if(!MYT.imgs[src]) MYT.imgs[src]=fetch(src).then(r=>r.blob()).then(b=>createImageBitmap(b)); try{ return await MYT.imgs[src]; }catch(e){ delete MYT.imgs[src]; return null; } }
+function mytChain(baseId){ const out=[], q=[baseId]; while(q.length){ const id=q.shift(); if(out.includes(id)||!window.TPLS[id]) continue; out.push(id); const T=window.TPLS[id];
+  if(T.more) q.push(T.more); if(T.over) q.push(T.over); if(T.byCount) q.push(...Object.values(T.byCount)); } return out; }
+// fundo: cor/degradê/imagem + rodapé + (Estok/Iguatemi) faixa da tarja e área da grade + logos
+async function mytPaint(o,W,H,R){
+  const c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d');
+  const bgi=o.bgMode==='img'&&await mytImg(o.bgImg);
+  if(bgi){ const s=Math.max(W/bgi.width,H/bgi.height); x.drawImage(bgi,(W-bgi.width*s)/2,(H-bgi.height*s)/2,bgi.width*s,bgi.height*s); }
+  else if(o.bgMode==='grad'){ const g=x.createLinearGradient(0,0,0,H); g.addColorStop(0,o.bg1); g.addColorStop(1,o.bg2); x.fillStyle=g; x.fillRect(0,0,W,H); }
+  else { x.fillStyle=o.bg1; x.fillRect(0,0,W,H); }
+  if(R.grid){ x.fillStyle=o.light1; x.fillRect(0,R.grid[0],W,R.grid[1]-R.grid[0]); }
+  const fh=H-R.foot; if(o.footOn&&fh>=24){ x.fillStyle=o.foot; x.fillRect(0,R.foot,W,fh); }
+  if(R.band){ x.fillStyle=o.band; x.fillRect(0,R.band[0],W,R.band[1]-R.band[0]); }
+  const lo=await mytImg(o.logoO), lm=await mytImg(o.logoM), hh=R.head[1]-R.head[0], hit={};
+  const put=(im,b,a)=>{ const s=Math.min(b.w/im.width,b.h/im.height)*(a.s||1), w=im.width*s, h=im.height*s, px=b.x+(b.w-w)/2+(a.x||0), py=b.y+(b.h-h)/2+(a.y||0); x.drawImage(im,px,py,w,h); return {x:px,y:py,w,h}; };
+  const side=!R.dates?'c':R.dates.cx<W*0.45?'r':R.dates.cx>W*0.55?'l':null, inFoot=fh>=60&&!!side, mHead=lm&&!inFoot;   // sem lugar no rodapé: logo do mercado embaixo da logo da oferta
+  if(lo) hit.o=put(lo,{x:W*0.07,y:R.head[0]+hh*0.08,w:W*0.86,h:hh*(mHead?0.6:0.84)},o.lo);
+  if(lm){ const b=inFoot?(side==='c'?{x:W*0.25,y:R.foot+fh*0.12,w:W*0.5,h:fh*0.76}:{x:side==='r'?W*0.54:W*0.06,y:R.foot+fh*0.12,w:W*0.40,h:fh*0.76})
+      :lo?{x:W*0.28,y:R.head[0]+hh*0.7,w:W*0.44,h:hh*0.24}:{x:W*0.15,y:R.head[0]+hh*0.12,w:W*0.7,h:hh*0.76};
+    hit.m=put(lm,b,o.lm); }
+  return {canvas:c,hit};
+}
+async function mytSet(key,canvas){ S.assets[key]=await createImageBitmap(canvas); }
+// registra o modelo m (e as versões escondidas do modelo base) em window.TPLS com o id dado
+async function mytBuild(m,id){
+  id=id||m.id; const o={...mytDefaults(),...m.o}; const B=window.TPLS[o.base]; if(!B) throw new Error('o modelo base ('+o.base+') não existe mais');
+  const ids=mytChain(o.base), map={}; ids.forEach((b,i)=>map[b]=i?id+'__'+b:id); const swap=v=>map[v]||v;
+  const L=[o.light1,o.light2,mytShade(o.light1,0.965),mytShade(o.light2,0.965)].map(mytRgb);
+  const out=[];
+  for(const bid of ids){ const T0=window.TPLS[bid], T=JSON.parse(JSON.stringify(T0)), nid=map[bid];
+    T.id=nid; T.custom=m.id; T.styleClient=T0.styleClient||T0.client; T.client=m.client; T.name=m.name; T.out=(m.client+'/'+m.name).toLowerCase(); T.match=m.match||mytRx(m.name)||'^$';
+    if(bid===o.base){ T.hidden=false; T.season=true; }
+    if(T.more) T.more=swap(T.more); if(T.over) T.over=swap(T.over); if(T.byCount) for(const k in T.byCount) T.byCount[k]=swap(T.byCount[k]);
+    delete T.bebidas; delete T.day; delete T.dayStrip; delete T.tex;
+    if(T.kind==='replay'){
+      T.bds=T.bds.map((bd,i)=>({...JSON.parse(JSON.stringify(bd)),id:nid+'_b'+i}));
+      if(!o.capa&&T.grid&&T.bds.some(b=>b.type==='grid')) T.gridOnly=true;
+      for(const bd of T.bds){ const foot=bd.grid?Math.min(bd.foot||bd.H,bd.grid.zone[3]):(bd.foot||bd.H);
+        let h1=bd.hb; for(const d of bd.dates||[]) if(d.bbox[1]<bd.hb&&d.bbox[3]>bd.hb*0.4) h1=Math.min(h1,d.bbox[1]-8);
+        const fd=(bd.dates||[]).find(d=>d.bbox[1]>=foot-30);
+        const P=await mytPaint(o,bd.W,bd.H,{head:[0,Math.max(40,h1)],band:null,grid:null,foot,dates:fd?{cx:(fd.bbox[0]+fd.bbox[2])/2}:null});
+        await mytSet('bg_'+bd.id,P.canvas); window.BASES['bg_'+bd.id]=window.BASES['bg_'+bd.id]||'data:,'; MYT.hits[bd.id]=P.hit; PALS[bd.id]=mytPal(o.hl);
+        if(bd.grid) bd.grid.colors=L;
+        for(const d of bd.dates||[]) for(const r of d.runs||[]) r.col=mytRgb(o.footText);
+        if(bd.band){ bd.band.col=mytRgb(o.band); delete bd.band.edge; if(bd.band.spec&&bd.band.spec.runs) bd.band.spec.runs.forEach(r=>{ r.font=mytPS(o.bandFont); r.col=mytRgb(o.bandText); }); } }
+      if(T.grid) T.grid.colors=L;
+      if(!T.band) T.band={W:1080,h:56,gap:8};
+      T.band.col=mytRgb(o.band); delete T.band.edge;
+      T.band.spec={runs:[{font:mytPS(o.bandFont),size:(T.band.spec&&T.band.spec.runs&&T.band.spec.runs[0].size)||32,track:40,col:mytRgb(o.bandText),caps:true}]};
+      const stamps=[...Object.values((T.grid&&T.grid.recipes)||{}),...Object.values(T.capa||{})].map(R=>R&&R.stamp).filter(Boolean);
+      for(const st of stamps) for(const [pk,P] of Object.entries(st.parts||{})){ const f=pk==='name'?o.nameFont:(pk==='int'||pk==='cents'||pk==='rs')?o.priceFont:''; if(f&&P&&P.runs) P.runs.forEach(r=>{ r.font=mytPS(f); }); }
+    } else {
+      const last=T.rows[T.rows.length-1], bt=(T.band&&T.band.barTop)||Math.max(40,(T.band?T.band.y-T.band.size*1.25:T.rows[0]-60));
+      const key=nid+'_base';
+      const P=await mytPaint(o,ART_W,ART_H,{head:[0,bt],band:[bt,T.rows[0]],grid:[T.rows[0],last],foot:last,dates:T.foot?{cx:T.foot.x}:null});
+      T.base=key; await mytSet('base_'+key,P.canvas); window.BASES[key]=window.BASES[key]||'data:,'; MYT.hits[nid]=P.hit;
+      if(T.band) T.band={...T.band,font:o.bandFont,color:o.bandText};
+      if(T.foot) T.foot={...T.foot,color:o.footText};
+      T.gridbg=o.light1; T.hlColor=o.hl;
+      for(const [k,sl] of Object.entries(T.slots||{})){ if((T.hl||[]).includes(k)) sl.color=o.hl; else { const u=sl.units[0]; sl.color=(u[0]+u[1])%2?o.light2:o.light1; } }
+      if(legacyForms.c) for(const k of Object.keys(legacyForms.c)) if(k.startsWith(nid+'|')) delete legacyForms.c[k];
+    }
+    window.TPLS[nid]=T; out.push(T); }
+  if(typeof renderCapa!=='undefined') renderCapa.cache=null;
+  return out;
+}
+function mytUnregister(id){ for(const k of Object.keys(window.TPLS)) if(k===id||k.startsWith(id+'__')) delete window.TPLS[k]; }
+async function mytLoad(){ try{ MYT.list=(await IDB.get('mytpl'))||[]; }catch(e){ MYT.list=[]; }
+  for(const m of MYT.list){ try{ await mytBuild(m); }catch(e){ console.warn('modelo próprio',m.name,e); } } }
+async function mytStore(){ try{ await IDB.set('mytpl',MYT.list); }catch(e){ console.warn(e); }
+  if(JOBS.dir){ try{ await writeJson(JOBS.dir,'_modelos.json',MYT.list); }catch(e){ console.warn('modelos no Drive',e); } } }
+async function mytPull(){ if(!JOBS.dir) return; let rem=null; try{ rem=await readJson(await JOBS.dir.getFileHandle('_modelos.json')); }catch(e){}
+  let ch=false; for(const r of rem||[]){ const i=MYT.list.findIndex(m=>m.id===r.id); if(i<0||(r.at||0)>(MYT.list[i].at||0)){ if(i<0) MYT.list.push(r); else MYT.list[i]=r; ch=true; try{ await mytBuild(r); }catch(e){} } }
+  if(ch){ try{ await IDB.set('mytpl',MYT.list); }catch(e){} fillTplSelect(); }
+  if(!rem||MYT.list.length>rem.length) mytStore(); }
+// logo enviada: tira o fundo branco que encosta na borda (sem mexer nas letras) e reduz para no máx. 1000 px
+async function mytLogoFile(f){ const im=await createImageBitmap(f); const k=Math.min(1,1000/Math.max(im.width,im.height)); const w=Math.round(im.width*k), h=Math.round(im.height*k);
+  const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(im,0,0,w,h);
+  const D=x.getImageData(0,0,w,h), d=D.data; const op=i=>d[i*4+3]>250, wh=i=>d[i*4]>232&&d[i*4+1]>232&&d[i*4+2]>232;
+  const corners=[0,w-1,(h-1)*w,h*w-1]; if(corners.every(i=>op(i)&&wh(i))){ const seen=new Uint8Array(w*h), st=[];
+    for(let i=0;i<w;i++){ st.push(i,(h-1)*w+i); } for(let j=0;j<h;j++){ st.push(j*w,j*w+w-1); }
+    while(st.length){ const p=st.pop(); if(seen[p]) continue; seen[p]=1; if(!wh(p)) continue; d[p*4+3]=0; const px=p%w, py=(p/w)|0;
+      if(px>0) st.push(p-1); if(px<w-1) st.push(p+1); if(py>0) st.push(p-w); if(py<h-1) st.push(p+w); }
+    x.putImageData(D,0,0); }
+  return c.toDataURL('image/png'); }
+async function mytBgFile(f){ const im=await createImageBitmap(f); const k=Math.min(1,1920/Math.max(im.width,im.height)); const c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k);
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height); return c.toDataURL('image/jpeg',0.9); }
+// ---- tela ----
+function mytBases(){ return tplList().filter(T=>!T.custom&&!T.fixed&&(T.kind==='replay'?!!(T.grid||T.capa):!!T.slots)); }
+function mytOpen(){ const d=$('#mytdlg'); MYT.ed=null; MYT.o=mytDefaults(); MYT.meta={client:(TPL&&!TPL.custom&&TPL.client)||'Proner',name:'',mtext:'',auto:true}; MYT.kind='grid'; mytForm(); d.showModal(); mytPreviewSoon(); }
+function mytEdit(id){ const m=MYT.list.find(x=>x.id===id); if(!m) return; MYT.ed=id; MYT.o={...mytDefaults(),...JSON.parse(JSON.stringify(m.o))}; MYT.meta={client:m.client,name:m.name,mtext:m.mtext||unacc(m.name),auto:!m.match}; mytForm(); mytPreviewSoon(); }
+function mytForm(){ const box=$('#myt-form'); box.innerHTML=''; const o=MYT.o, M=MYT.meta, up=()=>mytPreviewSoon();
+  const card=(n,t,...k)=>el('div',{class:'myt-card'},el('h3',{},el('b',{},n),t),...k);
+  const row=(...k)=>el('div',{class:'myt-row'},...k);
+  const col=(key,label)=>el('label',{class:'myt-col'},label,el('input',{type:'color',value:o[key],oninput:e=>{ o[key]=e.target.value; up(); }}));
+  const fsel=(key,first)=>el('select',{onchange:e=>{ o[key]=e.target.value; up(); }},first?el('option',{value:''},first):null,...MYT_FONTS.map(f=>el('option',{value:f[0],selected:o[key]===f[0]},f[1])));
+  const opt=(on,txt,fn)=>el('button',{class:'myt-opt'+(on?' on':''),onclick:fn},txt);
+  // meus modelos
+  const mine=MYT.list.length?row('Editar um modelo seu: ',el('select',{onchange:e=>{ if(e.target.value) mytEdit(e.target.value); else mytOpen(); }},el('option',{value:''},'— modelo novo —'),...MYT.list.map(m=>el('option',{value:m.id,selected:m.id===MYT.ed},m.client+' · '+m.name))),
+    MYT.ed?el('button',{class:'lnk rm',onclick:mytDelete},'excluir este modelo'):null):null;
+  // 1 mercado e nome
+  const clis=[...new Set(tplList().map(T=>T.client))];
+  const nc=el('input',{placeholder:'nome do mercado novo',value:clis.includes(M.client)?'':M.client,hidden:clis.includes(M.client),oninput:e=>{ M.client=e.target.value.trim(); }});
+  const cs=el('select',{onchange:e=>{ if(e.target.value==='+'){ nc.hidden=false; nc.focus(); M.client=nc.value.trim(); } else { nc.hidden=true; M.client=e.target.value; } }},...clis.map(c=>el('option',{value:c,selected:c===M.client},c)),el('option',{value:'+',selected:!clis.includes(M.client)},'+ novo mercado…'));
+  const mt=el('input',{value:M.auto?unacc(M.name):M.mtext,style:'min-width:220px',oninput:e=>{ M.auto=!e.target.value.trim(); M.mtext=e.target.value; }});
+  const nm=el('input',{value:M.name,placeholder:'ex.: Feirão de Verão',style:'min-width:220px',oninput:e=>{ M.name=e.target.value; if(M.auto) mt.value=unacc(M.name); }});
+  // 2 estilo
+  const bases=mytBases(), quick=['pro_detona','estok_super','igu_findi','big_sabado'].filter(id=>window.TPLS[id]);
+  const bsel=el('select',{onchange:e=>{ o.base=e.target.value; mytForm(); up(); }},...[...new Set(bases.map(T=>T.client))].map(c=>el('optgroup',{label:c},...bases.filter(T=>T.client===c).map(T=>el('option',{value:T.id,selected:T.id===o.base},T.name)))));
+  const B=window.TPLS[o.base]||{}, rep=B.kind==='replay', hasCapa=rep&&B.bds.some(b=>b.type==='capa')&&!B.gridOnly;
+  box.append(...[mine,
+    card(1,'Mercado e nome',row('Mercado ',cs,nc),row('Nome da oferta ',nm),row('Reconhecer no texto do cliente ',mt)),
+    card(2,'Estilo do preço e dos quadros',el('div',{class:'st'},'De qual modelo vem a caixa de preço, o clube, o limite e a divisão da grade:'),
+      row(...quick.map(id=>opt(o.base===id,window.TPLS[id].client+' · '+window.TPLS[id].name,()=>{ o.base=id; mytForm(); up(); }))),row('ou outro: ',bsel),
+      row('Prévia com ',...[3,4,6,8,9,12].map(n=>opt(o.n===n,String(n),()=>{ o.n=n; MYT.kind=n<=4&&hasCapa?'capa':'grid'; mytForm(); up(); })),' produtos'),
+      hasCapa?row(el('label',{},el('input',{type:'checkbox',checked:o.capa,onchange:e=>{ o.capa=e.target.checked; up(); }}),' criar também a capa (1 a 4 produtos)')):null),
+    card(3,'Fundo',row(opt(o.bgMode==='solid','Cor única',()=>{ o.bgMode='solid'; mytForm(); up(); }),opt(o.bgMode==='grad','Degradê',()=>{ o.bgMode='grad'; mytForm(); up(); }),
+        el('label',{class:'myt-opt'+(o.bgMode==='img'?' on':'')},'Imagem do Photoshop (PNG/JPG)',el('input',{type:'file',accept:'image/*',hidden:true,onchange:async e=>{ const f=e.target.files[0]; if(!f) return; o.bgImg=await mytBgFile(f); o.bgMode='img'; mytForm(); up(); }}))),
+      row(o.bgMode!=='img'?col('bg1',o.bgMode==='grad'?'Cima':'Cor'):null,o.bgMode==='grad'?col('bg2','Baixo'):null,
+        el('label',{class:'myt-col'},el('input',{type:'checkbox',checked:o.footOn,onchange:e=>{ o.footOn=e.target.checked; up(); }}),'Faixa no rodapé'),o.footOn?col('foot',''):null,col('footText','Texto da validade'))),
+    card(4,'Logos',row(...[['logoM','Logo do mercado'],['logoO','Logo da oferta (arte que o cliente mandou)']].map(([k,t])=>el('span',{style:'display:inline-flex;gap:6px;align-items:center'},
+        el('label',{class:'myt-up'},(o[k]?'✓ ':'⬆ ')+t,el('input',{type:'file',accept:'image/*',hidden:true,onchange:async e=>{ const f=e.target.files[0]; if(!f) return; o[k]=await mytLogoFile(f); o[k==='logoM'?'lm':'lo']={s:1,x:0,y:0}; mytForm(); up(); }})),
+        o[k]?el('button',{class:'lnk rm',onclick:()=>{ o[k]=null; mytForm(); up(); }},'tirar'):null))),
+      el('div',{class:'st'},'Arraste a logo na prévia para mudar de lugar; a rodinha do mouse (ou os botões) muda o tamanho. O fundo branco da logo sai sozinho.'),
+      (o.logoO||o.logoM)?row(...[['lo','oferta',o.logoO],['lm','mercado',o.logoM]].filter(x=>x[2]).map(([k,t])=>el('span',{},`Logo da ${t}: `,el('button',{class:'btn sm',onclick:()=>{ o[k].s=Math.max(0.2,(o[k].s||1)/1.1); up(); }},'−'),' ',el('button',{class:'btn sm',onclick:()=>{ o[k].s=Math.min(4,(o[k].s||1)*1.1); up(); }},'+'),' ',el('button',{class:'lnk',onclick:()=>{ o[k]={s:1,x:0,y:0}; up(); }},'voltar ao lugar')))):null),
+    card(5,'Quadros, tarja e textos',row(col('light1','Quadros claros'),col('light2',''),col('hl','Destaque'),el('span',{class:'st'},'(quadros vizinhos nunca com a mesma cor)')),
+      row(col('band','Faixa da tarja'),'Fonte ',fsel('bandFont'),col('bandText','Texto')),
+      rep?row('Fonte da descrição ',fsel('nameFont','igual ao estilo'),' Fonte do preço ',fsel('priceFont','igual ao estilo')):el('div',{class:'st'},'Nos estilos Shop Estok e Iguatemi a descrição e o preço seguem o estilo escolhido.'))
+  ].filter(Boolean));
+  $('#myt-tabs').hidden=!hasCapa||!o.capa; $('#myt-tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k===MYT.kind));
+}
+function mytPreviewSoon(){ clearTimeout(MYT.timer); MYT.timer=setTimeout(mytPreview,120); }
+function mytSample(n){
+  const src=(S.grids[0]&&S.grids[0].items.filter(i=>!i.removed&&i.imgIds&&i.imgIds.length))||[];
+  const demo=[['ARROZ TIO JOÃO 5KG',24.9,22.9],['CAFÉ PILÃO 500G',18.98,0],['ÓLEO DE SOJA SOYA 900ML',6.49,0],['FEIJÃO CARIOCA KICALDO 1KG',7.99,6.99],['AÇÚCAR UNIÃO 1KG',4.79,0],['LEITE ITALAC 1L',4.99,0],
+    ['CERVEJA HEINEKEN 350ML',4.99,0],['PICANHA BOVINA KG',69.9,59.9],['REFRIGERANTE COCA-COLA 2L',9.99,0],['SABÃO EM PÓ OMO 1,6KG',27.9,0],['BISCOITO MARIA 740G',9.98,0],['MACARRÃO RENATA 500G',4.29,0]];
+  return [...Array(n)].map((_,i)=>{ const s=src[i]; if(s) return {...JSON.parse(JSON.stringify(s)),i,slot:'',removed:false,hl:i===0};
+    const [nm,pr,cl]=demo[i%demo.length]; return {i,raw:nm,raw0:nm,name:nm,unit:/\bKG$/.test(nm)?'KG':'UND',price:pr,club:cl||null,note:'',imgIds:[],conf:'ok',variant:'',rot:{},slot:'',orig:{name:nm,price:pr,club:cl||null,unit:'UND'},hl:i===0}; });
+}
+async function mytPreview(){ if(MYT.busy){ MYT.again=true; return; } MYT.busy=true;
+  const keepT=TPL, keepS=SLOT_ORDER, keepK=window.CUR_KIND;   // a prévia não pode trocar o modelo do trabalho aberto
+  try{ const pid='my__prev'+(++MYT.prev); mytUnregister('my__prev'+(MYT.prev-1));
+    const meta=MYT.meta, m={id:pid,client:meta.client||'Prévia',name:meta.name||'Novo modelo',match:'^$',o:MYT.o};
+    const [T]=await mytBuild(m,pid); T.hidden=true;
+    const g={label:'PRÉVIA',tpl:pid,items:mytSample(MYT.kind==='capa'?Math.min(MYT.o.n,4):MYT.o.n),validity:{from:'',to:''},gvalidity:(()=>{ const f=d=>d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}); const d=new Date(); return {from:f(d),to:f(new Date(d.getTime()+2*864e5))}; })(),kind:T.kind==='replay'?MYT.kind:null,bd:null,band:'OFERTA VÁLIDA PARA TODAS AS LOJAS',bandOwn:true,title:meta.name||''};
+    if(T.kind==='replay'&&g.kind==='capa'&&(!T.bds.some(b=>b.type==='capa')||T.gridOnly)) g.kind='grid';
+    await ensureBases(T); reassignGrid(g); const data=await gridData(g); const T2=activate(g);
+    const cv=$('#myt-cv'); const ctx=cv.getContext('2d'); let bdId=null;
+    if(T2.kind==='replay'){ const r=renderReplay(ctx,S.assets,T2,data); bdId=r&&r.bd&&r.bd.id; } else { cv.width=ART_W; cv.height=ART_H; renderArt(ctx,S.assets,TPL,data); bdId=TPL.id; }
+    MYT.cur=bdId&&(MYT.hits[bdId]||MYT.hits[String(bdId).replace(/~f\d+$/,'')])||{};
+  }catch(e){ console.error(e); toast('Prévia: '+e.message,'err'); }
+  finally{ TPL=keepT; SLOT_ORDER=keepS; window.CUR_KIND=keepK; MYT.busy=false; if(MYT.again){ MYT.again=false; mytPreviewSoon(); } } }
+function mytDrag(){ const cv=$('#myt-cv'); let drag=null;
+  const pt=e=>{ const r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}; };
+  const which=p=>{ const H=MYT.cur||{}; for(const k of ['o','m']){ const b=H[k]; if(b&&p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h) return k==='o'?'lo':'lm'; } return null; };
+  cv.addEventListener('pointerdown',e=>{ const p=pt(e), k=which(p); if(!k) return; drag={k,p,a:{...MYT.o[k]}}; cv.setPointerCapture(e.pointerId); e.preventDefault(); });
+  cv.addEventListener('pointermove',e=>{ const p=pt(e); cv.style.cursor=drag||which(p)?'move':''; if(!drag) return; MYT.o[drag.k]={...drag.a,x:(drag.a.x||0)+p.x-drag.p.x,y:(drag.a.y||0)+p.y-drag.p.y}; mytPreviewSoon(); });
+  cv.addEventListener('pointerup',()=>{ drag=null; });
+  cv.addEventListener('wheel',e=>{ const k=which(pt(e)); if(!k) return; e.preventDefault(); const a=MYT.o[k]; a.s=Math.max(0.2,Math.min(4,(a.s||1)*(e.deltaY<0?1.08:1/1.08))); mytPreviewSoon(); },{passive:false}); }
+async function mytSave(){ const M=MYT.meta; if(!M.name.trim()){ toast('Dê um nome para a oferta.','err'); return; } if(!M.client.trim()){ toast('Escolha ou escreva o mercado.','err'); return; }
+  const id=MYT.ed||('my_'+unacc(M.client+' '+M.name).toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,40)+'_'+Date.now().toString(36).slice(-4));
+  const m={id,client:M.client.trim(),name:M.name.trim(),match:M.auto?'':mytRx(M.mtext),mtext:M.auto?'':M.mtext,o:JSON.parse(JSON.stringify(MYT.o)),at:Date.now(),created:(MYT.list.find(x=>x.id===id)||{}).created||Date.now()};
+  const i=MYT.list.findIndex(x=>x.id===id); if(i>=0) MYT.list[i]=m; else MYT.list.push(m);
+  mytUnregister(id); await mytBuild(m); await mytStore(); MYT.ed=id;
+  fillTplSelect(); if(!S.grids.length){ await setTemplate(id); fillTplSelect(); } else { buildGridUI(); await renderAll(); }
+  $('#mytdlg').close(); toast(`Modelo "${m.name}" salvo em ${m.client}. Ele já aparece em Modelo › ${m.client}${JOBS.dir?' e ficou guardado no Drive (vale no celular também)':''}.`); }
+async function mytDelete(){ const id=MYT.ed; const m=MYT.list.find(x=>x.id===id); if(!m) return;
+  const t=el('div',{class:'toast'},`Excluir o modelo "${m.name}"? Os trabalhos já feitos com ele continuam guardados. `,el('button',{class:'tbtn',onclick:async()=>{ t.remove();
+    MYT.list=MYT.list.filter(x=>x.id!==id); mytUnregister(id); await mytStore(); fillTplSelect(); mytOpen(); toast('Modelo excluído.'); }},'Excluir'),' ',el('button',{class:'tbtn',style:'background:#444',onclick:()=>t.remove()},'Cancelar'));
+  $('#toasts').append(t); }
 // ---- v164: painel da semana ----
 // Aprende com os trabalhos guardados (navegador + Drive): para cada modelo (cliente › campanha), em quantas das últimas
 // 8 semanas ele foi feito e em que dia da semana costuma ser feito (data em que o trabalho foi criado). Mostra a semana
@@ -4722,14 +4922,14 @@ function detectTplFor(hint,name,title){
   const ok=T=>(!T.fixed||T.fixed.auto)&&T.id!=='pro_pao'&&(!cl||T.client===cl);   // arte fixa só entra sozinha se o modelo pedir (Sextou Pizza)
   const rx=T=>new RegExp(T.match,'i');
   const pick=list=>list.find(T=>rx(T).test(hint||''))||list.find(T=>rx(T).test(title||''))||list.find(T=>rx(T).test(name||''));
-  const rep=tplList().filter(T=>T.kind==='replay'&&ok(T)), all=tplList().filter(ok);
+  const rep=mytFirst(tplList()).filter(T=>T.kind==='replay'&&ok(T)), all=mytFirst(tplList()).filter(ok);
   { const sz=all.find(T=>T.season&&[hint,title,name].some(t=>rx(T).test(t||''))); if(sz) return sz; }   // modelo de época (Natal) vence o da oferta
   return (cl?pick(all):(pick(rep)||pick(all)))||rep[0]||all[0]||null;
 }
 function detectTemplate(title,fname){
   const t=(title||'')+' '+(fname||'');
-  { const cl=clientOf(fname)||clientOf(title); const sz=tplList().find(T=>T.season&&(!cl||T.client===cl)&&new RegExp(T.match,'i').test(t)); if(sz) return sz; }   // "(LAYOUT NATAL)" no nome do arquivo
-  return tplList().find(T=>new RegExp(T.match,'i').test(title||''))||tplList().find(T=>new RegExp(T.match,'i').test(fname||''))||null;
+  { const cl=clientOf(fname)||clientOf(title); const sz=mytFirst(tplList()).find(T=>T.season&&(!cl||T.client===cl)&&new RegExp(T.match,'i').test(t)); if(sz) return sz; }   // "(LAYOUT NATAL)" no nome do arquivo
+  return mytFirst(tplList()).find(T=>new RegExp(T.match,'i').test(title||''))||mytFirst(tplList()).find(T=>new RegExp(T.match,'i').test(fname||''))||null;
 }
 // v159: Modelo em duas etapas — 1º o mercado, 2º a arte desse mercado
 function tplClients(){ const cs=[]; for(const T of tplList()) if(!cs.includes(T.client)) cs.push(T.client); return cs; }
@@ -4966,7 +5166,7 @@ function gridTplUI(gi){
   const bs=el('select',{class:'gsel',title:'Fundo (vem dos seus PSDs, sem os produtos)',onchange:async e=>{ g.bd=e.target.value||null; buildGridUI(); await renderAll(); }},
     el('option',{value:''},'Fundo automático'),
     ...T.bds.map(b=>el('option',{value:b.id,selected:b.id===g.bd},`Fundo PSD ${b.id.split('_').pop()}${b.title?' · '+b.title.slice(0,28):''}`)));
-  const def=T.client==='Proner'?'title':'auto';
+  const def=(T.styleClient||T.client)==='Proner'?'title':'auto';
   const cs=el('select',{class:'gsel',title:'Como escrever a descrição dos produtos nesta arte',onchange:e=>{ g.nameCase=e.target.value; try{ localStorage.setItem('nc:'+T.id,g.nameCase); }catch(_){} renderSoon(gi); }},
     ...[['title','Descrição: Iniciais Maiúsculas'],['upper','Descrição: MAIÚSCULAS'],['auto','Descrição: como no PSD']].map(([v,t])=>el('option',{value:v,selected:(g.nameCase||def)===v},t)));
   const sz=el('span',{class:'gsz',title:'Tamanho das descrições de todos os produtos desta arte'},' letra ',fine(0.6,2.2,0.01,g.nameSize||T.nameSize||1,v=>{ g.nameSize=v; try{ localStorage.setItem('ns:'+T.id,v); }catch(_){} renderSoon(gi); },'Tamanho das descrições',true));
@@ -5444,6 +5644,7 @@ async function openXlsxFile(f){ try{ await loadSheetBuffer(await f.arrayBuffer()
 // ---------- boot ----------
 window.addEventListener('DOMContentLoaded',async()=>{
   S.assets=await loadAssets();
+  try{ await mytLoad(); }catch(e){ console.warn('meus modelos',e); }
   await setTemplate('estok_detona'); fillTplSelect();
   $('#in-tpl').onchange=async e=>{ try{ localStorage.setItem('tplcli:'+$('#in-cli').value,e.target.value); }catch(_){} await setTemplate(e.target.value,true); if(S.grids.length){ buildGridUI(); await renderAll(); jobChanged(); } };
   $('#in-cli').onchange=async e=>{ const c=e.target.value; let last=''; try{ last=localStorage.getItem('tplcli:'+c)||''; }catch(_){} fillTplArts(c,last); const id=$('#in-tpl').value; if(!id) return; await setTemplate(id,true); if(S.grids.length){ buildGridUI(); await renderAll(); jobChanged(); } };
@@ -5460,7 +5661,7 @@ window.addEventListener('DOMContentLoaded',async()=>{
   document.querySelectorAll('.sw').forEach(b=>{ const id=b.dataset.step, st=$('#'+id); let off=false; try{ off=localStorage.getItem('min:'+id)==='1'; }catch(_){}
     const set=v=>{ st.classList.toggle('min',v); b.classList.toggle('on',!v); try{ localStorage.setItem('min:'+id,v?'1':'0'); }catch(_){} }; set(off); b.onclick=()=>set(!st.classList.contains('min')); });
   $('#in-jobname').addEventListener('input',e=>{ S.jobTitle=e.target.value.trim(); jobChanged(); });
-  $('#btn-jobs').onclick=openJobsDialog; $('#btn-week').onclick=()=>{ WEEK.jobs=null; WEEK.off=0; openWeek(); }; $('#wk-close').onclick=()=>$('#week').close(); $('#wk-prev').onclick=()=>{ WEEK.off--; drawWeek(); }; $('#wk-next').onclick=()=>{ WEEK.off++; drawWeek(); }; $('#jobs-close').onclick=()=>$('#jobs').close();
+  $('#btn-jobs').onclick=openJobsDialog; $('#btn-myt').onclick=mytOpen; $('#myt-cancel').onclick=()=>$('#mytdlg').close(); $('#myt-save').onclick=mytSave; $('#mytdlg').addEventListener('close',()=>mytUnregister('my__prev'+MYT.prev)); $('#myt-tabs').onclick=e=>{ const k=e.target.dataset&&e.target.dataset.k; if(k){ MYT.kind=k; mytForm(); mytPreviewSoon(); } }; mytDrag(); $('#btn-week').onclick=()=>{ WEEK.jobs=null; WEEK.off=0; openWeek(); }; $('#wk-close').onclick=()=>$('#week').close(); $('#wk-prev').onclick=()=>{ WEEK.off--; drawWeek(); }; $('#wk-next').onclick=()=>{ WEEK.off++; drawWeek(); }; $('#jobs-close').onclick=()=>$('#jobs').close();
   const ptTpls=()=>tplList().filter(T=>T.id!=='pro_pao'&&!T.fixed);
   const ptFillArts=(c,id)=>{ const sel=$('#pt-tpl'); sel.innerHTML=''; sel.hidden=!c; if(!c) return; for(const T of ptTpls().filter(T=>T.client===c)) sel.append(el('option',{value:T.id},T.name)); if(id&&[...sel.options].some(o=>o.value===id)) sel.value=id; };
   $('#pt-cli').onchange=e=>ptFillArts(e.target.value,'');
