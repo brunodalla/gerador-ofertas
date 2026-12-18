@@ -259,7 +259,7 @@ body.bankmode main{display:none} body.bankmode #bankview{display:block}
   <div class="steps">
     <div class="step" id="step1"><h3><b>1</b>Planilha</h3>
       <div class="acts"><button class="btn pri desk" id="btn-dir">Abrir pasta ELEMENTOS</button><button class="lnk desk" id="btn-dir2">outra pasta</button>
-      <label class="btn">ou enviar .xlsx<input type="file" id="file-xlsx" accept=".xlsx,.docx,.odt"></label><button class="btn" id="btn-paste">Colar texto das ofertas</button><button class="btn" id="btn-jobs" title="Reabrir um trabalho já feito, mesmo sem a planilha">Trabalhos anteriores</button><button class="lnk" id="btn-aicfg" title="Chave e modelo do Claude (fica só neste navegador)">Claude…</button></div>
+      <label class="btn">ou enviar .xlsx<input type="file" id="file-xlsx" accept=".xlsx,.docx,.odt"></label><button class="btn" id="btn-paste">Colar texto das ofertas</button><button class="btn" id="btn-jobs" title="Reabrir um trabalho já feito, mesmo sem a planilha">Trabalhos anteriores</button><button class="btn" id="btn-week" title="O que cada mercado costuma pedir em cada dia da semana e o que já foi feito">📅 Semana</button><button class="lnk" id="btn-aicfg" title="Chave e modelo do Claude (fica só neste navegador)">Claude…</button></div>
       <select id="in-xlsx" hidden style="width:100%"></select>
       <label class="tplrow">Modelo<select id="in-cli" title="Mercado" style="flex:0 0 38%"></select><select id="in-tpl" title="Arte deste mercado"></select></label>
       <label class="tplrow">Nome<input id="in-jobname" placeholder="Nome desta oferta (ex.: Proner Ofertão 28/10)" disabled></label>
@@ -367,6 +367,15 @@ body.bankmode main{display:none} body.bankmode #bankview{display:block}
 <div class="nia"><button class="btn" id="pt-ai" title="O Claude lê o texto (mesmo bagunçado), arruma cada oferta no formato que o gerador entende e avisa o que ficou em dúvida. Você confere antes de gerar.">✨ Analisar com Claude</button><button class="btn" id="pt-aigo" title="O Claude arruma o texto e já gera as artes. Se ele tiver dúvida em algo, mostra antes de gerar.">✨ Gerar artes com Claude</button><span class="st" id="pt-aist"></span><span style="flex:1"></span><button class="btn" id="pt-cancel">Cancelar</button><button class="btn pri" id="pt-go">Gerar artes</button></div></div></dialog>
 <dialog id="gsetup"><div style="padding:16px 18px;width:min(640px,92vw)"><h3 style="margin:0 0 6px">Conectar o Google Drive</h3><div class="st">Cole aqui o "ID do cliente" criado no Google Cloud (termina em .apps.googleusercontent.com). Isso é feito uma vez só.</div>
 <input id="gs-id" style="width:100%;margin:12px 0" placeholder="123456789-abc….apps.googleusercontent.com"><div class="nia"><button class="btn" id="gs-cancel">Cancelar</button><button class="btn pri" id="gs-save">Conectar</button></div></div></dialog>
+<dialog id="week"><div style="padding:14px 18px"><div class="wk-head"><h3 style="margin:0">Painel da semana</h3><button class="btn sm" id="wk-prev">‹ anterior</button><b id="wk-title"></b><button class="btn sm" id="wk-next">próxima ›</button><span style="flex:1"></span><button class="btn" id="wk-close">Fechar</button></div>
+<div class="st" style="margin:4px 0 10px">O painel aprende sozinho com os seus trabalhos das últimas 8 semanas: cada oferta aparece no dia em que você costuma fazer. Verde = feita nesta semana · laranja = ainda não feita · clique para abrir.</div>
+<div id="wk-grid" class="wk-grid"></div><div id="wk-extra" class="st" style="margin-top:10px"></div></div></dialog>
+<style>#week{max-width:min(1400px,96vw)} .wk-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap} .wk-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;max-height:70vh;overflow:auto}
+.wk-col{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:120px} .wk-col.today{border-color:var(--or);box-shadow:0 0 0 1px var(--or) inset}
+.wk-dh{font-weight:700;font-size:13px;text-transform:capitalize;display:flex;justify-content:space-between} .wk-dh span{color:var(--mut);font-weight:500}
+.wk-it{display:flex;flex-direction:column;gap:2px;text-align:left;padding:7px 8px;border-radius:9px;border:1px solid var(--line2);border-left:4px solid var(--warn);background:var(--card);color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
+.wk-it:hover{border-color:var(--or)} .wk-it b{font-size:12.5px} .wk-it small{color:var(--mut);font-size:11px} .wk-it.done{border-left-color:var(--ok)} .wk-it.late{border-left-color:var(--bad)} .wk-it.skip{opacity:.45;border-left-color:var(--line2)} .wk-it.extra{border-left-color:var(--mut)}
+.wk-sk{align-self:flex-end;font-size:11px} @media (max-width:900px){ .wk-grid{grid-template-columns:1fr} .wk-col{min-height:0} }</style>
 <dialog id="jobs"><div style="padding:16px 18px;width:min(820px,92vw)"><h3 style="margin:0 0 6px">Trabalhos anteriores</h3><div class="st">Tudo o que você fez fica guardado aqui, mesmo depois de apagar a planilha. Abra o trabalho, cole as alterações do cliente e salve de novo.</div>
 <div id="jobs-list" style="max-height:60vh;overflow:auto;margin:10px 0"></div><div class="nia"><button class="btn" id="jobs-close">Fechar</button></div></div></dialog>
 <dialog id="revision"><div style="padding:16px 18px"><div id="rev-log" class="revlog"></div><div class="nia"><button class="btn pri" id="rev-close">Ok</button></div></div></dialog>
@@ -3962,6 +3971,69 @@ async function openJobsDialog(){
   }
   draw();
 }
+// ---- v164: painel da semana ----
+// Aprende com os trabalhos guardados (navegador + Drive): para cada modelo (cliente › campanha), em quantas das últimas
+// 8 semanas ele foi feito e em que dia da semana costuma ser feito (data em que o trabalho foi criado). Mostra a semana
+// atual com cada oferta no dia de costume: verde = já tem trabalho desse modelo nesta semana; laranja = falta; vermelho = o dia já passou.
+// "não teve" marca que naquela semana o cliente não pediu (fica em localStorage 'semana.skip').
+async function weekJobs(){
+  const byName=new Map();
+  for(const k of await IDB.keys('job:')){ const j=await IDB.get(k); if(j&&j.grids&&j.grids.length) byName.set(j.sheet||k.slice(4),j); }
+  try{ if(!JOBS.dir) await reopenJobsFolder(true); }catch(e){}
+  try{ for(const [k,j] of await jobsFromDir()){ const n=j.sheet||k; const c=byName.get(n); if(!c||(j.at||0)>(c.at||0)) byName.set(n,j); } }catch(e){ console.warn(e); }
+  return [...byName.values()];
+}
+function weekBaseTpl(id){ const T=window.TPLS[id]; if(!T) return null; if(!T.hidden) return T;
+  for(const V of Object.values(window.TPLS)){ if(V.hidden) continue; if(V.more===id||V.over===id||(V.byCount&&Object.values(V.byCount).includes(id))) return V; }
+  const b=window.TPLS[id.replace(/(_\d+|\d+)$/,'')]; return b&&!b.hidden?b:null; }
+function weekStart(t){ const d=new Date(t); d.setHours(0,0,0,0); d.setDate(d.getDate()-((d.getDay()+6)%7)); return d.getTime(); }
+const WEEK={off:0,jobs:null};
+async function openWeek(){ const d=$('#week'); if(!d.open) d.showModal(); $('#wk-grid').innerHTML='<div class="st">Lendo os trabalhos…</div>';
+  if(!WEEK.jobs) WEEK.jobs=await weekJobs(); drawWeek(); }
+function drawWeek(){
+  const DAY=864e5, W=7*DAY, now=Date.now(), w0=weekStart(now)+WEEK.off*W, w1=w0+W;
+  const made=j=>j.created||j.at||0;
+  const tplsOf=j=>{ let ids=[...new Set((j.grids||[]).map(g=>g.tpl).filter(Boolean))]; if(!ids.length&&j.tpl) ids=[j.tpl]; return [...new Set(ids.map(weekBaseTpl).filter(Boolean))]; };
+  const stat=new Map();   // tpl id -> {T, weeks:Set, days:[0..6], thisWeek:[jobs]}
+  for(const j of WEEK.jobs||[]){ const t=made(j); if(!t) continue; for(const T of tplsOf(j)){
+    const st=stat.get(T.id)||{T,weeks:new Set(),days:[0,0,0,0,0,0,0],cur:[]}; stat.set(T.id,st);
+    if(t>=w0&&t<w1) st.cur.push(j);
+    else if(t<w0&&t>=w0-8*W){ st.weeks.add(weekStart(t)); st.days[(new Date(t).getDay()+6)%7]++; } } }
+  let skip={}; try{ skip=JSON.parse(localStorage.getItem('semana.skip')||'{}'); }catch(e){}
+  const sk=new Set(skip[w0]||[]);
+  const cols=[...Array(7)].map((_,i)=>({t:w0+i*DAY,its:[]}));
+  for(const st of stat.values()){
+    const n=st.weeks.size; const regular=n>=2;
+    if(!regular&&!st.cur.length) continue;
+    const di=st.cur.length?(new Date(made(st.cur[0])).getDay()+6)%7:st.days.indexOf(Math.max(...st.days));
+    cols[di].its.push({st,n,regular});
+  }
+  const nm=['seg','ter','qua','qui','sex','sáb','dom'], dd=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+  $('#wk-title').textContent=(WEEK.off===0?'Esta semana':WEEK.off===-1?'Semana passada':WEEK.off===1?'Próxima semana':'Semana')+` · ${dd(w0)} a ${dd(w1-DAY)}`;
+  const g=$('#wk-grid'); g.innerHTML=''; let falta=0, feitas=0;
+  const order=['Shop Estok','Iguatemi','Bigolin','Destak','Proner'];
+  cols.forEach((c,i)=>{ const isToday=now>=c.t&&now<c.t+DAY;
+    const col=el('div',{class:'wk-col'+(isToday?' today':'')},el('div',{class:'wk-dh'},nm[i]+(isToday?' · hoje':''),el('span',{},dd(c.t))));
+    c.its.sort((a,b)=>((order.indexOf(a.st.T.client)+1)||99)-((order.indexOf(b.st.T.client)+1)||99)||a.st.T.name.localeCompare(b.st.T.name));
+    for(const o of c.its){ const T=o.st.T, done=o.st.cur.length>0, skipped=!done&&sk.has(T.id), late=!done&&!skipped&&now>=c.t+DAY;
+      if(done) feitas++; else if(!skipped) falta++;
+      const cls='wk-it'+(done?(o.regular?' done':' done extra'):skipped?' skip':late?' late':'');
+      const info=done?`✓ feita${o.st.cur.length>1?` (${o.st.cur.length} trabalhos)`:''} · ${new Date(made(o.st.cur[0])).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'})}`
+        :skipped?'não teve nesta semana':late?'ainda não feita (o dia já passou)':'a fazer';
+      const it=el('button',{class:cls,title:done?'Abrir o trabalho':'Abrir os trabalhos anteriores deste modelo (dá para fazer uma cópia do último)',onclick:async()=>{
+          $('#week').close();
+          if(done){ const j=o.st.cur.sort((a,b)=>made(b)-made(a))[0]; try{ await openSavedJob(j.sheet,j); }catch(e){ toast('Não consegui abrir: '+e.message,'err'); } }
+          else { openJobsDialog.nav={client:T.client||'Outros',tpl:T.id}; openJobsDialog(); } }},
+        el('b',{},T.client||''),el('span',{},T.name),el('small',{},info),
+        o.regular?el('small',{},`costuma sair ${o.n} de 8 semanas`):el('small',{},'oferta avulsa'));
+      const wrap=el('div',{style:'display:flex;flex-direction:column'},it);
+      if(!done&&o.regular) wrap.append(el('button',{class:'lnk wk-sk',onclick:()=>{ const a=new Set(skip[w0]||[]); a.has(T.id)?a.delete(T.id):a.add(T.id); skip[w0]=[...a];
+          for(const k of Object.keys(skip)) if(+k<w0-10*W) delete skip[k]; try{ localStorage.setItem('semana.skip',JSON.stringify(skip)); }catch(e){} drawWeek(); }},skipped?'desfazer "não teve"':'não teve'));
+      col.append(wrap); }
+    if(!c.its.length) col.append(el('div',{class:'st'},'—'));
+    g.append(col); });
+  $('#wk-extra').textContent=stat.size?`${feitas} feita(s) · ${falta} faltando.`:'Ainda não há trabalhos guardados para aprender a semana.';
+}
 // "Fazer uma cópia" em Trabalhos anteriores: mesmas artes, produtos, fotos e ajustes, num trabalho novo.
 // A cópia não herda os arquivos salvos (savedAs/savedIn): ao salvar, vira arquivo novo e o original fica intacto.
 async function copyJob(sheet,j,title){
@@ -5388,7 +5460,7 @@ window.addEventListener('DOMContentLoaded',async()=>{
   document.querySelectorAll('.sw').forEach(b=>{ const id=b.dataset.step, st=$('#'+id); let off=false; try{ off=localStorage.getItem('min:'+id)==='1'; }catch(_){}
     const set=v=>{ st.classList.toggle('min',v); b.classList.toggle('on',!v); try{ localStorage.setItem('min:'+id,v?'1':'0'); }catch(_){} }; set(off); b.onclick=()=>set(!st.classList.contains('min')); });
   $('#in-jobname').addEventListener('input',e=>{ S.jobTitle=e.target.value.trim(); jobChanged(); });
-  $('#btn-jobs').onclick=openJobsDialog; $('#jobs-close').onclick=()=>$('#jobs').close();
+  $('#btn-jobs').onclick=openJobsDialog; $('#btn-week').onclick=()=>{ WEEK.jobs=null; WEEK.off=0; openWeek(); }; $('#wk-close').onclick=()=>$('#week').close(); $('#wk-prev').onclick=()=>{ WEEK.off--; drawWeek(); }; $('#wk-next').onclick=()=>{ WEEK.off++; drawWeek(); }; $('#jobs-close').onclick=()=>$('#jobs').close();
   const ptTpls=()=>tplList().filter(T=>T.id!=='pro_pao'&&!T.fixed);
   const ptFillArts=(c,id)=>{ const sel=$('#pt-tpl'); sel.innerHTML=''; sel.hidden=!c; if(!c) return; for(const T of ptTpls().filter(T=>T.client===c)) sel.append(el('option',{value:T.id},T.name)); if(id&&[...sel.options].some(o=>o.value===id)) sel.value=id; };
   $('#pt-cli').onchange=e=>ptFillArts(e.target.value,'');
