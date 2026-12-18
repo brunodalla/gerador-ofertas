@@ -1266,7 +1266,7 @@ function drawIguSplit(ctx,A,it,gx,gy,s,dark,cell,nz=1){
 }
 // ---------- destaques: caixinhas no estilo do limite ("SEM DORSAL", "550ML", "CASCO RETORNÁVEL", "NESTA EMBALAGEM A UNIDADE SAI POR 2,89") ----------
 const HLT_SKIP=/VERIFI|CONFER|\bCD\b|LISTA|\bOBS\b|MANTER|\bFOTO|IMAGEM|\bARTE\b|PLANILHA|TROCAR|DAR DESTAQUE|PRODUTO EM DESTAQUE|^\s*DESTAQUE\.?\s*$|\bGRID|LIMITE|PRE[CÇ]O DO KG/i;
-function hltClean(t){ return String(t||'').replace(/^\s*(DESTACAR|DESTAQUE(\s+(PARA|NO|NA|O|A|DO|DA))?|COLOCAR|INSERIR|ESCREVER|ADICIONAR)\s*:?\s*/i,'').replace(/^["“'(]+|["”')]+$/g,'').replace(/\s+/g,' ').trim().toUpperCase(); }
+function hltClean(t){ return String(t||'').replace(/\s*\|\s*/g,' / ').replace(/\s+\/\s*|\s*\/\s+/g,' / ').replace(/^\s*(DESTACAR|DESTAQUE(\s+(PARA|NO|NA|O|A|DO|DA))?|COLOCAR|INSERIR|ESCREVER|ADICIONAR)\s*:?\s*/i,'').replace(/^["“'(]+|["”')]+$/g,'').replace(/\s+/g,' ').trim().toUpperCase(); }
 function autoHlt(item){ const ns=item.notes||(item.note?[item.note]:[]); return [...new Set(ns.filter(n=>n&&!HLT_SKIP.test(n)).map(hltClean).filter(Boolean))]; }
 function itemHlt(item){ return Array.isArray(item.hlt)?item.hlt:autoHlt(item); }
 function hltLines(text){
@@ -1289,7 +1289,7 @@ function drawHltBox(ctx,text,x,y,color,dark,W0,bg,track=-30){
   setFont(ctx,F_MBK,100,track); const w100=lines.map(l=>ctx.measureText(l).width);
   const W=W0||(lines.length===1&&isNum(lines[0])?165:199), pad=15;
   const sizes=lines.map((l,i)=>Math.min(110,100*(W-2*pad)/w100[i]));
-  const gap=Math.max(5,W*0.03), tot=sizes.reduce((a,z)=>a+CAP.MontBk*z,0)+gap*(lines.length-1), H=tot+2*pad;
+  const gap=Math.max(10,W*0.065), tot=sizes.reduce((a,z)=>a+CAP.MontBk*z,0)+gap*(lines.length-1), H=tot+2*pad;
   if(ORANGE_BOXES&&!bg&&!dark){ rrect(ctx,x,y,W,H,14,OBOX); color='#fff'; } else { rrect(ctx,x,y,W,H,14,bg||(dark?ORANGE:'#000')); if(dark&&!bg) color='#000'; }
   let yy=y+pad; lines.forEach((l,i)=>{ yy+=CAP.MontBk*sizes[i]; drawRuns(ctx,[{text:l,font:F_MBK,size:sizes[i],track}],x+W/2,yy,'center',color); yy+=gap; });
   return {x,y,w:W,h:H};
@@ -5022,15 +5022,16 @@ function shadowAdjUI(gi,it){
 function hltUI(gi,it){
   const act=itemHlt(it), auto=autoHlt(it), par=[...String(it.name||'').matchAll(/\(([^)]+)\)/g)].map(m=>hltClean(m[1])).filter(Boolean);
   const cand=[...new Set([...act,...auto,...par])];
-  const set=v=>{ it.hlt=v; buildRows(gi); renderSoon(gi); };
+  const set=v=>{ it.hlt=v; buildRows(gi); renderSoon(gi); }, set0=set;
   const add=()=>{ const v=hltClean(inp.value); if(!v) return; set([...act.filter(x=>x!==v),v]); };
-  const inp=el('input',{class:'hin',placeholder:'novo destaque (ex.: SEM DORSAL, 550ML)',onkeydown:e=>{ if(e.key==='Enter'){ e.preventDefault(); add(); } }});
+  const inp=el('input',{class:'hin',placeholder:'novo destaque (use / para quebrar a linha)',onkeydown:e=>{ if(e.key==='Enter'){ e.preventDefault(); add(); } }});
   return el('div',{class:'adj hlt'},el('b',{},'Destaques:'),
     ...cand.map(t=>{ const on=act.includes(t); return el('button',{class:'hchip'+(on?' on':''),title:on?'Na arte (clique para tirar)':'Clique para colocar na arte',onclick:()=>set(on?act.filter(x=>x!==t):[...act,t])},(on?'✓ ':'+ ')+t); }),
     inp,el('button',{class:'lnk',onclick:add},'adicionar'),
     Array.isArray(it.hlt)?el('button',{class:'lnk',title:'Voltar ao automático (observações da planilha)',onclick:()=>{ delete it.hlt; buildRows(gi); renderSoon(gi); }},'↺'):null,
     ...act.map(t=>{ const a=(it.hadj&&it.hadj[t])||{}; const set=(k,v)=>{ it.hadj={...(it.hadj||{}),[t]:{...((it.hadj&&it.hadj[t])||{}),[k]:v}}; renderSoon(gi); };
-      return el('div',{class:'hrow'},el('span',{class:'hname'},t),' tamanho ',fine(0.3,2.5,0.02,a.s||1,v=>set('s',v),'Tamanho desta caixinha',true),' X ',fine(-700,700,2,a.x||0,v=>set('x',v),'Mover para os lados'),' Y ',fine(-900,900,2,a.y||0,v=>set('y',v),'Mover para cima/baixo'),
+      const ed=el('input',{class:'hin htxt',value:t,style:'width:240px',title:'Edite o texto. Use / para quebrar a linha (ex.: LEVE 3 PAGUE 2 / R$5,99 / CADA NO COMBO). Linha curta fica maior.',onchange:e=>{ const v=hltClean(e.target.value); if(!v||v===t) return; const ha={...(it.hadj||{})}; if(ha[t]){ ha[v]=ha[t]; delete ha[t]; } it.hadj=ha; set0(act.map(x=>x===t?v:x).filter((x,i,a)=>a.indexOf(x)===i)); }});
+      return el('div',{class:'hrow'},ed,' tamanho ',fine(0.3,2.5,0.02,a.s||1,v=>set('s',v),'Tamanho desta caixinha',true),' X ',fine(-700,700,2,a.x||0,v=>set('x',v),'Mover para os lados'),' Y ',fine(-900,900,2,a.y||0,v=>set('y',v),'Mover para cima/baixo'),
         el('button',{class:'lnk',onclick:()=>{ if(it.hadj) delete it.hadj[t]; buildRows(gi); renderSoon(gi); }},'↺')); }));
 }
 function limitAdjUI(gi,it){
