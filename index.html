@@ -4655,7 +4655,7 @@ async function applySheet(sh,name,replayFile,forced,reload){
   if(job&&job.grids&&job.grids.length===S.grids.length&&!loadSheetBuffer.fresh){ restoreJob(job); resumed=true; if(job.src&&job.src.changes) S.src.changes=job.src.changes; S.ckIgnore=job.ckIgnore||[];
     // destaques vêm sempre da planilha; trabalhos salvos antes desta versão têm as posições refeitas
     S.grids.forEach((g,gi)=>{ const hk=new Set(((sh.grids[gi]||{}).items||[]).filter(x=>x.hl).map(x=>keyOf(x.raw)));
-      g.items.forEach(it=>{ if(!it.added) it.hl=hk.has(keyOf(it.raw0)); });
+      g.items.forEach(it=>{ if(!it.added&&!g.extra) it.hl=hk.has(keyOf(it.raw0)); });
       activate(g);
       if((job.v||1)<2||g.items.some(i=>i.slot&&!SLOT_ORDER.includes(i.slot))){ const act=g.items.filter(i=>!i.removed); const sl=autoAssign(act); act.forEach(i=>i.slot=''); for(const [k,i] of Object.entries(sl)) i.slot=k; } else fixHlSlots(g.items,TPL);
     }); }
@@ -4795,6 +4795,7 @@ function buildGridUI(){
         el('span',{class:'sp'}),
         el('button',{class:'btn',onclick:()=>addItem(gi)},'+ Produto'),
         el('button',{class:'btn pri',onclick:()=>downloadGrid(gi)},'Baixar PNG'),
+        el('button',{class:'btn',title:'Faz uma cópia desta arte (mesmos produtos, fotos, posições e ajustes) no fim do trabalho, para ter 2 versões',onclick:()=>copyGrid(gi)},'⧉ Copiar arte'),
         el('button',{class:'btn del',title:'Excluir esta arte (ela some da lista e não é salva nem exportada)',onclick:()=>deleteGrid(gi)},'🗑 Excluir arte')),
       el('div',{class:'gb'},
         el('div',{class:'pv'},previewCanvas(gi),el('div',{class:'hint'},document.body.classList.contains('mobile')?'arraste a foto, o preço ou o limite com o dedo · dois dedos mudam o tamanho · toque para ampliar':'arraste a foto, o preço ou o limite para mover · Ctrl + rodinha muda o tamanho · Alt + rodinha gira a foto · clique para ampliar')),
@@ -5105,6 +5106,18 @@ function addGrid(from,blank){
   S.grids.push(g); const gi=S.grids.length-1; OPEN.clear(); buildGridUI(); if(blank!==false) addItem(gi); renderAll(); jobChanged(); updateSaveState(); if(blank===false) return gi;
   setTimeout(()=>{ const c=$('#grid-'+gi); if(c) c.scrollIntoView({block:'start',behavior:'smooth'}); },80);
   toast(`Arte ${gi+1} criada com o mesmo modelo da anterior. Inclua os produtos pelo "+ Produto".`);
+}
+// v157: cópia de uma arte inteira (o mercado pediu 2 versões da mesma arte). Vai para o fim do trabalho como arte extra,
+// assim o trabalho salvo e a reabertura da planilha continuam certos; o arquivo salvo ganha nome próprio (não sobrescreve a original)
+function copyGrid(gi){
+  const src=S.grids[gi]; if(!src) return;
+  const skip=(k,v)=>(k&&k[0]==='_')||(v&&typeof v==='object'&&((typeof Node!=='undefined'&&v instanceof Node)||(typeof ImageBitmap!=='undefined'&&v instanceof ImageBitmap)||(typeof Blob!=='undefined'&&v instanceof Blob)||(typeof HTMLImageElement!=='undefined'&&v instanceof HTMLImageElement)))?undefined:v;
+  let g; try{ g=JSON.parse(JSON.stringify({...src,items:src.items.map(itemState)},skip)); }catch(e){ console.error(e); toast('Não consegui copiar a arte: '+e.message,'err'); return; }
+  const base=String(src.label||'').replace(/\s*\(CÓPIA[^)]*\)\s*$/i,'');
+  Object.assign(g,{label:(base?base+' ':'')+`(CÓPIA DA ARTE ${gi+1})`,extra:true,savedAs:null,savedIn:null,savedSig:null,pins:g.pins||{},stk:g.stk||[]});
+  S.grids.push(g); const ni=S.grids.length-1; OPEN.clear(); buildGridUI(); renderAll(); jobChanged(); updateSaveState();
+  setTimeout(()=>{ const c=$('#grid-'+ni); if(c) c.scrollIntoView({block:'start',behavior:'smooth'}); },80);
+  toastAction(`Arte ${ni+1} criada: cópia da arte ${gi+1}. Pode mudar o que quiser nela, a original continua igual.`,'Desfazer',()=>{ const k=S.grids.indexOf(g); if(k>=0) deleteGrid(k); });
 }
 function deleteGrid(gi){
   const g=S.grids[gi]; if(!g) return;
