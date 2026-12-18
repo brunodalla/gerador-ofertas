@@ -286,7 +286,7 @@ body.bankmode main{display:none} body.bankmode #bankview{display:block}
     </div>
   </div>
   <div id="grids"><div class="empty-state">Abra a pasta ELEMENTOS (ou arraste a planilha aqui) para gerar as artes.</div></div>
-  <div id="actions" hidden><button class="btn" id="btn-addgrid" title="Cria mais uma arte neste trabalho, com o mesmo modelo, tarja e validade da última">+ Nova arte</button><button class="btn" id="btn-chg">Colar alterações</button><label class="btn" style="display:none">Aplicar planilha corrigida<input type="file" id="file-rev" accept=".xlsx" hidden></label><span class="st">O trabalho fica salvo sozinho; ao salvar de novo, as artes alteradas substituem os mesmos arquivos.</span><button class="btn" id="btn-aichk" title="O Claude compara as artes (texto e imagem) com o que o cliente mandou e sugere as correções. Você confere antes de aplicar.">✨ Conferir com Claude</button><button class="btn" id="btn-dlall" title="Baixa todas as artes em PNG para o computador">Baixar todas (PNG)</button><button class="btn" id="btn-video" title="Abre a página de vídeo com os produtos deste trabalho">Gerar vídeo deste trabalho</button><button class="btn pri" id="btn-save">Salvar todas as artes</button></div>
+  <div id="actions" hidden><button class="btn" id="btn-undo" title="Desfazer a última mudança (Ctrl+Z)" style="flex:0 0 auto" disabled>↶ Desfazer</button><button class="btn" id="btn-redo" title="Refazer (Ctrl+Y)" style="flex:0 0 auto" disabled>↷</button><button class="btn" id="btn-addgrid" title="Cria mais uma arte neste trabalho, com o mesmo modelo, tarja e validade da última">+ Nova arte</button><button class="btn" id="btn-chg">Colar alterações</button><label class="btn" style="display:none">Aplicar planilha corrigida<input type="file" id="file-rev" accept=".xlsx" hidden></label><span class="st">O trabalho fica salvo sozinho; ao salvar de novo, as artes alteradas substituem os mesmos arquivos.</span><button class="btn" id="btn-aichk" title="O Claude compara as artes (texto e imagem) com o que o cliente mandou e sugere as correções. Você confere antes de aplicar.">✨ Conferir com Claude</button><button class="btn" id="btn-dlall" title="Baixa todas as artes em PNG para o computador">Baixar todas (PNG)</button><button class="btn" id="btn-video" title="Abre a página de vídeo com os produtos deste trabalho">Gerar vídeo deste trabalho</button><button class="btn pri" id="btn-save">Salvar todas as artes</button></div>
 </main>
 <section id="bankview">
   <div class="st-link"><button class="lnk" id="st-open">Espaço no navegador</button></div>
@@ -356,6 +356,7 @@ body.bankmode main{display:none} body.bankmode #bankview{display:block}
 <div id="chg-list" class="chglist"></div><div class="nia"><button class="btn" id="chg-ai" title="O Claude lê a mensagem e diz o que mudar. Você confere antes de aplicar.">✨ Entender com Claude</button><span class="st" id="chg-aist"></span><span style="flex:1"></span><button class="btn" id="chg-cancel">Cancelar</button><button class="btn pri" id="chg-apply">Aplicar marcadas</button></div></div><style>#changes.aichk #chg-text,#changes.aichk #chg-ai,#changes.aichk h3+.st{display:none}</style></dialog>
 <dialog id="aicfg"><div style="padding:16px 18px;width:min(640px,92vw)"><h3 style="margin:0 0 6px">Claude</h3><div class="st">Cole a chave da API do Claude (Console → Chaves → Criar chave). Ela fica guardada <b>só neste navegador</b>, como a do ElevenLabs, e não vai para o GitHub. Dica: no Console, ponha um limite de gasto por mês.</div>
 <input id="ai-key" type="password" autocomplete="off" style="width:100%;margin:12px 0 8px" placeholder="sk-ant-…">
+<label class="tplrow" style="gap:8px;color:var(--ink)"><input type="checkbox" id="ai-auto"> Conferir sozinho depois de salvar as artes (por trás, sem atrasar o salvar)</label>
 <label class="tplrow">Modelo<select id="ai-model"><option value="claude-opus-5-5">Opus 5.5 (mais caprichado)</option><option value="claude-sonnet-5-5">Sonnet 5.5 (mais barato)</option></select></label>
 <div class="st" id="ai-st" style="margin-top:8px"></div>
 <div class="nia"><button class="lnk" id="ai-forget">apagar chave deste navegador</button><span style="flex:1"></span><button class="btn" id="ai-test">Testar</button><button class="btn" id="ai-cancel">Fechar</button><button class="btn pri" id="ai-save">Salvar</button></div></div></dialog>
@@ -3975,9 +3976,9 @@ async function copyJob(sheet,j,title){
   try{ await openSavedJob(name,c); toast(`Cópia criada: "${c.title}". Pode trocar o modelo e os detalhes; o trabalho original continua como estava.`); }
   catch(e){ console.error(e); toast('Fiz a cópia mas não consegui abrir: '+e.message,'err'); }
 }
-async function openSavedJob(name,job){
+async function openSavedJob(name,job,quiet){
   (JOB.created||(JOB.created={}))[name]=job.created||job.at||Date.now();
-  S.sheet=null; S.sheetName=name; S.src=job.src||null; S.ckIgnore=job.ckIgnore||[]; CK.byRow=new Map(); S.jobTitle=job.title||''; { const jn=$('#in-jobname'); jn.value=S.jobTitle; jn.disabled=false; }
+  if(!quiet) S.sheet=null; S.sheetName=name; S.src=job.src||null; S.ckIgnore=job.ckIgnore||[]; CK.byRow=new Map(); S.jobTitle=job.title||''; { const jn=$('#in-jobname'); jn.value=S.jobTitle; jn.disabled=false; }
   const T0=window.TPLS[job.tpl]||window.TPLS[(job.grids[0]||{}).tpl]||tplList()[0];
   await setTemplate(T0.id);
   for(const jg of job.grids) if(jg.tpl&&window.TPLS[jg.tpl]) await ensureBases(window.TPLS[jg.tpl]);
@@ -3990,11 +3991,39 @@ async function openSavedJob(name,job){
   $('#in-cities').value=job.cities||''; $('#in-cities').dataset.manual=job.cities||job.citiesOff?'1':'';
   $('#in-from').value=job.from||''; $('#in-to').value=job.to||'';
   S.grids.forEach(g=>{ activate(g); if(g.items.some(i=>i.slot&&!SLOT_ORDER.includes(i.slot))) reassignGrid(g); else fixHlSlots(g.items,TPL); });
-  setStatus('st-sheet',`${name} · trabalho reaberto (${new Date(job.at).toLocaleString('pt-BR')}) · ${S.grids.length} arte(s)`,true);
+  if(!quiet) setStatus('st-sheet',`${name} · trabalho reaberto (${new Date(job.at).toLocaleString('pt-BR')}) · ${S.grids.length} arte(s)`,true);
   buildGridUI(); await renderAll(); updateSaveState();
-  toast('Trabalho reaberto. Cole as alterações do cliente em "Colar alterações do cliente (WhatsApp)" e salve: as artes substituem os mesmos arquivos.');
+  if(!quiet) toast('Trabalho reaberto. Cole as alterações do cliente em "Colar alterações do cliente (WhatsApp)" e salve: as artes substituem os mesmos arquivos.');
 }
-function jobChanged(){ clearTimeout(JOB.timer); JOB.timer=setTimeout(async()=>{ if(!S.sheetName) return; await IDB.set('job:'+S.sheetName,jobSnapshot()); updateSaveState(); if(typeof jobsPush==='function') jobsPush(); },400); }
+function jobChanged(){ undoSoon(); clearTimeout(JOB.timer); JOB.timer=setTimeout(async()=>{ if(!S.sheetName) return; await IDB.set('job:'+S.sheetName,jobSnapshot()); updateSaveState(); if(typeof jobsPush==='function') jobsPush(); },400); }
+// ---- v162: desfazer / refazer (Ctrl+Z / Ctrl+Y) para qualquer mudança nas artes ----
+// Guarda uma "foto" do trabalho (jobSnapshot, sem os dados de onde foi salvo) 0,7 s depois de cada mudança.
+// Desfazer reabre a foto anterior pelo mesmo caminho do "Trabalhos anteriores" (openSavedJob, quieto).
+const UNDO={stack:[],redo:[],last:null,sheet:null,t:null,busy:false,drag:false,quiet:0};
+function undoSnap(){ if(!S.sheetName||!S.grids.length) return null; const j=jobSnapshot(); delete j.at; for(const g of j.grids){ delete g.savedAs; delete g.savedIn; delete g.savedSig; } return JSON.stringify(j); }
+function undoSoon(){ if(UNDO.busy) return; clearTimeout(UNDO.t); UNDO.t=setTimeout(undoTake,700); }
+function undoTake(){ if(UNDO.busy) return; if(UNDO.drag){ undoSoon(); return; } let s=null; try{ s=undoSnap(); }catch(e){ return; } if(!s) return;
+  if(UNDO.sheet!==S.sheetName){ UNDO.sheet=S.sheetName; UNDO.stack=[]; UNDO.redo=[]; UNDO.last=s; undoBtns(); return; }
+  if(Date.now()<UNDO.quiet){ UNDO.last=s; return; }
+  if(s===UNDO.last) return; if(UNDO.last){ UNDO.stack.push(UNDO.last); if(UNDO.stack.length>80) UNDO.stack.shift(); } UNDO.last=s; UNDO.redo=[]; undoBtns(); }
+async function undoApply(s){ const job=JSON.parse(s); job.at=Date.now(); const cur=S.grids;
+  job.grids.forEach((jg,gi)=>{ const c=cur[gi], same=c&&c.label===jg.label; jg.savedAs=same&&c.savedAs||null; jg.savedIn=same&&c.savedIn||null; jg.savedSig=same&&c.savedSig||null; });
+  UNDO.busy=true; const y=window.scrollY, sheet=S.sheet;
+  try{ await openSavedJob(S.sheetName,job,true); }catch(e){ console.error(e); toast('Não consegui desfazer: '+e.message,'err'); }
+  finally{ S.sheet=sheet; window.scrollTo(0,y); UNDO.busy=false; UNDO.quiet=Date.now()+1500; try{ UNDO.last=undoSnap()||s; }catch(e){ UNDO.last=s; } jobChanged(); updateSaveState(); undoBtns(); } }
+async function undoUndo(){ if(UNDO.busy) return; clearTimeout(UNDO.t); undoTake(); if(!UNDO.stack.length){ toast('Nada para desfazer.'); return; }
+  const prev=UNDO.stack.pop(); UNDO.redo.push(UNDO.last); await undoApply(prev); }
+async function undoRedo(){ if(UNDO.busy) return; clearTimeout(UNDO.t); undoTake(); if(!UNDO.redo.length){ toast('Nada para refazer.'); return; }
+  const nx=UNDO.redo.pop(); UNDO.stack.push(UNDO.last); await undoApply(nx); }
+function undoBtns(){ const u=$('#btn-undo'), r=$('#btn-redo'); if(!u||!r) return; if(!u.onclick){ u.onclick=undoUndo; r.onclick=undoRedo; }
+  u.disabled=!UNDO.stack.length; r.disabled=!UNDO.redo.length; u.title=UNDO.stack.length?`Desfazer a última mudança (Ctrl+Z) · ${UNDO.stack.length} passo(s) guardado(s)`:'Desfazer (Ctrl+Z): nada para desfazer ainda'; }
+document.addEventListener('pointerdown',()=>{ UNDO.drag=true; },true);
+document.addEventListener('pointerup',()=>{ UNDO.drag=false; },true); document.addEventListener('pointercancel',()=>{ UNDO.drag=false; },true);
+document.addEventListener('keydown',e=>{ if(!(e.ctrlKey||e.metaKey)||e.altKey) return; const k=(e.key||'').toLowerCase(); if(k!=='z'&&k!=='y') return;
+  const t=e.target; if(t&&(t.isContentEditable||t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&/^(text|search|password|email|url|tel|)$/.test(t.type||'')))) return;   // dentro de um campo de texto: desfazer do próprio campo
+  if(document.querySelector('dialog[open]')||document.body.classList.contains('bankmode')||!S.grids.length) return;
+  e.preventDefault(); if(k==='y'||e.shiftKey) undoRedo(); else undoUndo(); });
+setTimeout(undoBtns,0);
 function updateSaveState(){
   let dirty=0;
   S.grids.forEach((g,gi)=>{
@@ -4004,6 +4033,7 @@ function updateSaveState(){
     b.title=g.savedIn?'Na pasta do Drive: '+g.savedIn.replace(/\//g,' › '):'';
     b.className='badge '+(novo?'':d?'warn':'ok');
   });
+  aiBtnState();
   const bt=$('#btn-save'); const send=!S.dir&&document.body.classList.contains('mobile')&&typeof canShareFiles==='function'&&canShareFiles(); if(bt) bt.textContent=dirty?(send?`Enviar artes (${dirty})`:`Salvar artes (${dirty})`):(send?'Tudo enviado ✓':'Tudo salvo ✓');
 }
 function restoreJob(job){
@@ -4249,8 +4279,8 @@ function aiSpent(){ let g=null; try{ g=JSON.parse(localStorage.getItem('claude.g
 function aiAddSpent(usage,model){ const P=AI_MODELS[model]||AI_MODELS['claude-opus-5-5']; if(!usage) return; const usd=((usage.input_tokens||0)+(usage.cache_creation_input_tokens||0)*1.25+(usage.cache_read_input_tokens||0)*0.1)*P.in/1e6+(usage.output_tokens||0)*P.out/1e6;
   const g=aiSpent(); g.usd+=usd; g.n++; try{ localStorage.setItem('claude.gasto',JSON.stringify(g)); }catch(e){} return usd; }
 function aiCfgOpen(){ const d=$('#aicfg'); $('#ai-key').value=''; $('#ai-key').placeholder=aiKey()?'Chave guardada neste navegador (••••'+aiKey().slice(-4)+'). Cole outra para trocar.':'sk-ant-…';
-  $('#ai-model').value=aiModel(); const g=aiSpent(); $('#ai-st').textContent=aiKey()?`Gasto estimado neste mês: US$ ${g.usd.toFixed(2)} em ${g.n} pedido(s). O valor exato fica em "Gastos e uso" no Console.`:'Nenhuma chave guardada ainda.'; d.showModal(); }
-function aiCfgSave(){ const k=$('#ai-key').value.trim(); try{ if(k) localStorage.setItem('claude.key',k); localStorage.setItem('claude.model',$('#ai-model').value); }catch(e){} $('#ai-key').value=''; $('#aicfg').close(); toast(k?'Chave do Claude guardada só neste navegador.':'Configuração salva.'); }
+  $('#ai-model').value=aiModel(); $('#ai-auto').checked=aiAutoOn(); const g=aiSpent(); $('#ai-st').textContent=aiKey()?`Gasto estimado neste mês: US$ ${g.usd.toFixed(2)} em ${g.n} pedido(s). O valor exato fica em "Gastos e uso" no Console.`:'Nenhuma chave guardada ainda.'; d.showModal(); }
+function aiCfgSave(){ const k=$('#ai-key').value.trim(); try{ if(k) localStorage.setItem('claude.key',k); localStorage.setItem('claude.model',$('#ai-model').value); localStorage.setItem('claude.autochk',$('#ai-auto').checked?'1':'0'); }catch(e){} $('#ai-key').value=''; $('#aicfg').close(); toast(k?'Chave do Claude guardada só neste navegador.':'Configuração salva.'); }
 function aiCfgForget(){ try{ localStorage.removeItem('claude.key'); }catch(e){} $('#aicfg').close(); toast('Chave do Claude apagada deste navegador.'); }
 async function aiCfgTest(){ const k=$('#ai-key').value.trim(); if(k){ try{ localStorage.setItem('claude.key',k); localStorage.setItem('claude.model',$('#ai-model').value); }catch(e){} }
   $('#ai-st').textContent='Testando…';
@@ -4359,10 +4389,25 @@ Transforme a mensagem em ações sobre as artes acima. Se a mensagem claramente 
 async function aiArtB64(gi){ const b=await gridBlob(gi); const bm=await createImageBitmap(b); const c=document.createElement('canvas'); const k=Math.min(1,1400/bm.height); c.width=Math.round(bm.width*k); c.height=Math.round(bm.height*k); c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
   const u=c.toDataURL('image/jpeg',0.86); return u.slice(u.indexOf(',')+1); }
 // "✨ Conferir com Claude": compara as artes (dados + imagens) com o que o cliente mandou
-async function aiCheck(){
-  if(!S.grids.length){ toast('Abra primeiro a planilha.','err'); return; }
-  if(!aiKey()){ aiCfgOpen(); return; }
-  const bt=$('#btn-aichk'); bt.disabled=true; const old=bt.textContent; bt.textContent='Claude conferindo…';
+// v162: conferência automática depois de salvar (aiAutoCheck). Roda por trás; o resultado fica guardado (AICK)
+// e o botão "✨ Conferir com Claude" mostra quantas coisas ele achou. Sem mudança desde a última conferência, não confere de novo.
+let AICK=null, AICK_RUN=false;
+function aiAutoOn(){ try{ return localStorage.getItem('claude.autochk')!=='0'; }catch(e){ return true; } }
+function aiSig(){ try{ return S.sheetName+'|'+aiItemsDump()+'|'+((S.src&&S.src.changes)||[]).length; }catch(e){ return Math.random()+''; } }
+function aiShowCheck(acts,res){ CHG_ACTS=acts; CHG_AI={resumo:res.resumo||'',outra:'',check:true};
+  $('#chg-text').value=''; $('#changes h3').textContent='Conferência do Claude'; previewChanges.n=null; $('#changes').classList.add('aichk'); $('#changes').showModal(); renderChg(); }
+function aiBtnState(){ const b=$('#btn-aichk'); if(!b||AICK_RUN) return; const n=AICK&&AICK.acts.length&&AICK.sig===aiSig()?AICK.acts.length:0;
+  b.textContent=n?`✨ Claude achou ${n} coisa${n>1?'s':''}`:'✨ Conferir com Claude'; b.classList.toggle('ck-bad',!!n); }
+function aiAutoCheck(){ if(!aiKey()||!aiAutoOn()||!S.grids.length||AICK_RUN) return; if(S.grids.some((g,gi)=>needsSave(gi))) return; if(AICK&&AICK.sig===aiSig()) return; aiCheck(true); }
+async function aiCheck(auto){
+  auto=auto===true;
+  if(!S.grids.length){ if(!auto) toast('Abra primeiro a planilha.','err'); return; }
+  if(!aiKey()){ if(!auto) aiCfgOpen(); return; }
+  if(!auto&&AICK&&AICK.sig===aiSig()){ aiShowCheck(AICK.acts,AICK.res); return; }   // nada mudou desde a última conferência: mostra o resultado guardado
+  if(AICK_RUN){ if(!auto) toast('O Claude já está conferindo as artes. Espere um pouquinho.'); return; }
+  const sig0=aiSig(), sheet0=S.sheetName; AICK_RUN=true;
+  const bt=$('#btn-aichk'); bt.disabled=!auto; const old='✨ Conferir com Claude'; bt.textContent='Claude conferindo…';
+  if(auto) toast('Artes salvas. O Claude está conferindo por trás; pode continuar trabalhando.');
   try{
     const src=(S.src&&S.src.lines||[]).filter(l=>String(l).trim()).join('\n').slice(0,60000);
     const chg=(S.src&&S.src.changes||[]).map((c,k)=>`--- alteração ${k+1} ---\n${c}`).join('\n');
@@ -4386,10 +4431,14 @@ A seguir vêm as imagens das artes prontas, na ordem.`}];
 2) Olhe as imagens: preço ou texto cortado, sobreposto, ilegível, foto que não combina com o produto, preço desenhado diferente do dado. Isso vira "todo" no produto (ou arte=0/item=-1 se for geral).
 Não aponte diferenças de acento, maiúsculas, abreviação comum ou ordem das palavras. Se estiver tudo certo, devolva acoes vazia. "resumo" = uma frase com o resultado da conferência.`});
     const res=await aiCall({system:AI_SYS,schema:AI_SCHEMA,content,maxTokens:32000});
-    CHG_ACTS=aiToActs(res); CHG_AI={resumo:res.resumo||'',outra:'',check:true};
-    $('#chg-text').value=''; $('#changes h3').textContent='Conferência do Claude'; previewChanges.n=null; $('#changes').classList.add('aichk'); $('#changes').showModal(); renderChg();
-  }catch(e){ console.error(e); toast('Claude: '+e.message,'err'); }
-  finally{ bt.disabled=false; bt.textContent=old; }
+    const acts=aiToActs(res);
+    if(S.sheetName!==sheet0) return;            // trocou de trabalho enquanto ele conferia
+    AICK={sig:sig0,acts,res};
+    if(!auto) aiShowCheck(acts,res);
+    else if(!acts.length) toast('✓ O Claude conferiu as artes salvas: '+(res.resumo||'está tudo certo.'));
+    else { const t=el('div',{class:'toast err'},`O Claude conferiu e achou ${acts.length} coisa${acts.length>1?'s':''} para olhar. `,el('button',{class:'tbtn',onclick:()=>{ t.remove(); aiShowCheck(acts,res); }},'Ver'),' ',el('button',{class:'tbtn',style:'background:#444',onclick:()=>t.remove()},'Depois')); $('#toasts').append(t); }
+  }catch(e){ console.error(e); toast((auto?'A conferência automática do Claude não rodou: ':'Claude: ')+e.message,'err'); }
+  finally{ AICK_RUN=false; bt.disabled=false; bt.textContent=old; aiBtnState(); }
 }
 // legenda para mandar junto da arte no grupo
 async function copyLegenda(){
@@ -4815,7 +4864,7 @@ async function renderGrid(gi){
 }
 // live preview while dragging: render as soon as the previous render finished (no waiting for the mouse to stop)
 const RQ={busy:false,want:new Set(),all:false,t:null};
-function renderSoon(gi){ if(gi==null) RQ.all=true; else RQ.want.add(gi); if(!RQ.busy&&!RQ.t) RQ.t=setTimeout(pumpRender,16); }
+function renderSoon(gi){ undoSoon(); if(gi==null) RQ.all=true; else RQ.want.add(gi); if(!RQ.busy&&!RQ.t) RQ.t=setTimeout(pumpRender,16); }
 async function pumpRender(){ RQ.t=null; if(RQ.busy) return; RQ.busy=true;
   try{ while(RQ.all||RQ.want.size){ if(RQ.all){ RQ.all=false; RQ.want.clear(); await renderAll(); } else { const gs=[...RQ.want]; RQ.want.clear(); for(const g of gs) await renderGrid(g); } } }
   catch(e){ console.error(e); } finally{ RQ.busy=false; } }
@@ -5367,7 +5416,7 @@ window.addEventListener('DOMContentLoaded',async()=>{
     else S.grids.forEach((g,gi)=>{ const T=tplOfGrid(g); if(T&&T.kind==='replay'&&!g.bandOwn){ g.band=$('#in-cities').value.trim(); } });
     S.grids.forEach((g,gi)=>{ const m=$('#grid-'+gi+' .gmeta'); if(m) m.replaceWith(gridMetaUI(gi)); });   // Proner/Bigolin/Destak: the fixed "tarja" goes to every art without its own
     renderSoon(); });
-  $('#btn-save').onclick=saveAll; $('#in-out').onclick=async()=>{ if(gdClientId()){ try{ const r=await outRoot(false); window.open('https://drive.google.com/drive/folders/'+r.id,'_blank'); }catch(e){ toast('Não consegui entrar no Google Drive: '+e.message,'err'); } return; } try{ await outRoot(true); S.grids.forEach(g=>{ g.savedSig=null; }); updateSaveState(); outLabel(); toast('Pasta escolhida. As artes prontas vão ser gravadas nela.'); }catch(e){} }; outLabel(); $('#btn-dlall').onclick=downloadAll; $('#btn-addgrid').onclick=()=>addGrid(); $('#btn-video').onclick=()=>sendToVideo();
+  $('#btn-save').onclick=async()=>{ await saveAll(); setTimeout(aiAutoCheck,300); }; $('#in-out').onclick=async()=>{ if(gdClientId()){ try{ const r=await outRoot(false); window.open('https://drive.google.com/drive/folders/'+r.id,'_blank'); }catch(e){ toast('Não consegui entrar no Google Drive: '+e.message,'err'); } return; } try{ await outRoot(true); S.grids.forEach(g=>{ g.savedSig=null; }); updateSaveState(); outLabel(); toast('Pasta escolhida. As artes prontas vão ser gravadas nela.'); }catch(e){} }; outLabel(); $('#btn-dlall').onclick=downloadAll; $('#btn-addgrid').onclick=()=>addGrid(); $('#btn-video').onclick=()=>sendToVideo();
   $('#file-rev').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(!S.grids.length){ toast('Abra primeiro a planilha original.','err'); return; } if(f) applyRevision(f); };
   $('#rev-close').onclick=()=>$('#revision').close();
   $('#btn-chg').onclick=()=>{ if(!S.grids.length){ toast('Abra primeiro a planilha.','err'); return; } $('#chg-text').value=''; $('#chg-list').innerHTML=''; previewChanges.n=null; CHG_AI=null; $('#chg-aist').textContent=''; $('#changes').classList.remove('aichk'); $('#changes h3').textContent='Alterações do cliente'; $('#changes').showModal(); $('#chg-text').focus();
@@ -5375,7 +5424,7 @@ window.addEventListener('DOMContentLoaded',async()=>{
   $('#chg-text').oninput=()=>{ clearTimeout(previewChanges.t); previewChanges.t=setTimeout(previewChanges,250); };
   $('#chg-cancel').onclick=()=>$('#changes').close();
   $('#chg-apply').onclick=applyChanges;
-  $('#chg-ai').onclick=aiChanges; $('#btn-aichk').onclick=aiCheck;
+  $('#chg-ai').onclick=aiChanges; $('#btn-aichk').onclick=()=>aiCheck();
   $('#btn-aicfg').onclick=aiCfgOpen; $('#ai-save').onclick=aiCfgSave; $('#ai-cancel').onclick=()=>$('#aicfg').close(); $('#ai-test').onclick=aiCfgTest; $('#ai-forget').onclick=aiCfgForget;
   $('#pk-q').oninput=()=>{ clearTimeout(pickerSearch.t); pickerSearch.t=setTimeout(pickerSearch,250); };
   $('#pk-close').onclick=()=>$('#picker').close();
