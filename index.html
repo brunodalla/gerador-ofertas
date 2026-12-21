@@ -2527,6 +2527,7 @@ function renderCapa(ctx,A,T,Z,entries,bd){
     all.forEach((q,i)=>{ let pin=PINS.capa.slots[i]; if(!pin||pin.sig!==sSig(i)) pin=PINS.capa.slots[i]=rec(q,i);
       q.box=adjBox(pin.box,q.it.adj); q.s=pin.s*ps(q)*PRICESIZE/(pin.k0||1); q.gm=stampGeom(ctx,q.st,q.it,q.s); q.x=pin.ox-q.gm.lx; q.y=pin.oy-q.gm.up; }); }
   // products are drawn on a layer first so the darker "floor" of the backdrop can rise behind them
+  let floorBg=null;   // v167: quando o chão escuro sobe, a cor do preço/descrição é medida no fundo já com o chão novo
   const pl=document.createElement('canvas'); pl.width=ctx.canvas.width; pl.height=ctx.canvas.height; const px=pl.getContext('2d');
   const drawn=back.map(q=>drawProductImgs(px,q.imgs,q.box,true,'bottom',q.it.iadj,q.it.sh,(q.it.adj&&q.it.adj.r)||0));
   if(bd&&bd.floor&&A['bg_'+bd.id]&&back.length){
@@ -2536,10 +2537,11 @@ function renderCapa(ctx,A,T,Z,entries,bd){
       ctx.drawImage(im,0,bd.floor+E,bd.W,K,0,f+E,bd.W,bd.floor+E+K-(f+E));
       if(bd.floorCut) ctx.drawImage(im,0,bd.floor+2,bd.W,E,0,f,bd.W,E);   // borda reta: só o escuro sobe (sem a faixa clara por cima do que está acima do chão)
       else ctx.drawImage(im,0,bd.floor-E,bd.W,2*E,0,f-E,bd.W,2*E);
-      if(FLOOR_DATES){ ctx.save(); ctx.beginPath(); ctx.rect(0,f-E,bd.W,bd.floor+E+K-(f-E)); ctx.clip(); FLOOR_DATES(); ctx.restore(); } } }
+      if(FLOOR_DATES){ ctx.save(); ctx.beginPath(); ctx.rect(0,f-E,bd.W,bd.floor+E+K-(f-E)); ctx.clip(); FLOOR_DATES(); ctx.restore(); }
+      try{ const c=document.createElement('canvas'); c.width=ctx.canvas.width; c.height=ctx.canvas.height; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(ctx.canvas,0,0); floorBg=x; }catch(e){} } }
   ctx.drawImage(pl,0,0);
   for(const q of front) q._dr=drawProductImgs(ctx,q.imgs,q.box,true,'bottom',q.it.iadj,q.it.sh,(q.it.adj&&q.it.adj.r)||0);
-  const bgc=(()=>{ const im=bd&&A['bg_'+bd.id]; if(!im) return ctx; if(!renderCapa.cache||renderCapa.cache.id!==bd.id){ const c=document.createElement('canvas'); c.width=bd.W; c.height=bd.H; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(im,0,0,bd.W,bd.H); renderCapa.cache={id:bd.id,x}; } return renderCapa.cache.x; })();
+  const bgc=floorBg||(()=>{ const im=bd&&A['bg_'+bd.id]; if(!im) return ctx; if(!renderCapa.cache||renderCapa.cache.id!==bd.id){ const c=document.createElement('canvas'); c.width=bd.W; c.height=bd.H; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(im,0,0,bd.W,bd.H); renderCapa.cache={id:bd.id,x}; } return renderCapa.cache.x; })();
   const lumAt=(x,y,w,h)=>{ try{ const d=bgc.getImageData(Math.max(0,Math.round(x)),Math.max(0,Math.round(y)),Math.max(1,Math.round(w)),Math.max(1,Math.round(h))).data; let t=0,c=0; for(let i=0;i<d.length;i+=16){ t+=d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11; c++; } return c?t/c:null; }catch(e){ return null; } };
   const off=q=>[(q.it.adj&&q.it.adj.px)||0,(q.it.adj&&q.it.adj.py)||0];
   const lums=all.map(q=>{ const [ox,oy]=off(q); return lumAt(q.x+ox,q.y+oy,q.gm.w,q.gm.h); });
