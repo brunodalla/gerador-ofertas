@@ -2864,6 +2864,7 @@ async function runRemoval(mode){
     } else { raw=document.createElement('canvas'); raw.width=my.src.width; raw.height=my.src.height; raw.getContext('2d').drawImage(my.src,0,0); }
     if(NI!==my) return;
     NI.raw=raw; NI.edited=false; niFinish();
+    if(raw&&raw.alreadyCut&&mode!=='orig'){ st.textContent='Esta imagem já veio sem fundo (transparente): mantive como está, sem recortar nada.'; return; }
     st.textContent= mode==='ia'?'Pronto. Confira o recorte nos dois fundos. Se faltar ou sobrar alguma parte, use "✎ Corrigir à mão".':mode==='branco'?'Pronto (só o fundo branco). Se faltar ou sobrar alguma parte, use "✎ Corrigir à mão" ou "Recorte com IA".':'Pronto.';
   }catch(e){
     console.error(e);
@@ -3063,8 +3064,8 @@ function cutObjectMask(d,W,H,ai){
       let y0=-1; for(let y=H-2;y>=0;y--){ const p=y*W+xx; if(M[p]){ if(!M[p+W]) y0=y; break; } }
       if(y0<0) continue; base[xx]=y0; const p0=y0*W+xx; if(lum(p0)<232) continue;
       let y=y0, len=0, ok=false;
-      let pl=lum(p0); while(y>=0&&len<=maxLen){ const p=y*W+xx; if(!M[p]) break; const l=lum(p); if(l<160||sat(p)>45||l<pl-14){ ok=true; break; } pl=l; y--; len++; }
-      if(!ok||len<3) continue;
+      let pl=lum(p0), up=0; while(y>=0&&len<=maxLen){ const p=y*W+xx; if(!M[p]) break; const l=lum(p); if(l<160||sat(p)>45||l<pl-14){ ok=true; break; } if(l>pl+1.5) up++; pl=l; y--; len++; }
+      if(!ok||len<3||up>len*0.25) continue;   // reflexo vai escurecendo para cima; embalagem clara com sombreado não
       if(lum(p0)-lum((y+1)*W+xx)<25) continue;   // precisa ir escurecendo (reflexo/sombra), não uma parte branca do produto
       for(let yy=y+1;yy<=y0;yy++) M[yy*W+xx]=0; cutTop[xx]=y+1;
     }
@@ -3096,10 +3097,11 @@ function cutObjectMask(d,W,H,ai){
     for(let p=0;p<N;p++) if(!M[p]){ dfl[p]=0; q[qt++]=p; }
     while(qh<qt){ const p=q[qh++]; if(dfl[p]>=Dm) continue; nb(p,o=>{ if(dfl[o]===255){ dfl[o]=dfl[p]+1; q[qt++]=o; } }); }
     const nearBg=p=>{ const i=p*4; return Math.abs(d[i]-bc[0])<=16&&Math.abs(d[i+1]-bc[1])<=16&&Math.abs(d[i+2]-bc[2])<=16&&sat(p)<18; };
-    const lab=new Int32Array(N); let nl=0; const lim=N*0.012;
-    for(let p0=0;p0<N;p0++){ if(!M[p0]||lab[p0]||!nearBg(p0)||(ai&&ai[p0]>=200)) continue; nl++; qh=0; qt=0; q[qt++]=p0; lab[p0]=nl; let near=0, tf=0, tm=0;
-      while(qh<qt){ const p=q[qh++]; if(dfl[p]<=Dm) near=1; nb(p,o=>{ if(!M[o]) tf++; else if(lab[o]===nl) return; else if(nearBg(o)&&!(ai&&ai[o]>=200)){ lab[o]=nl; q[qt++]=o; } else tm++; }); }
-      if(near&&qt<=lim&&tf<(tf+tm)*0.3){ for(let i=0;i<qt;i++) M[q[i]]=0; } }
+    const lab=new Int32Array(N); let nl=0; const lim=N*0.004;
+    for(let p0=0;p0<N;p0++){ if(!M[p0]||lab[p0]||!nearBg(p0)||(ai&&ai[p0]>=200)) continue; nl++; qh=0; qt=0; q[qt++]=p0; lab[p0]=nl; let near=0, tf=0, tm=0, bx0=1e9, bx1=-1, by0=1e9, by1=-1;
+      while(qh<qt){ const p=q[qh++]; if(dfl[p]<=Dm) near=1; { const xx=p%W, yy=(p/W)|0; if(xx<bx0) bx0=xx; if(xx>bx1) bx1=xx; if(yy<by0) by0=yy; if(yy>by1) by1=yy; } nb(p,o=>{ if(!M[o]) tf++; else if(lab[o]===nl) return; else if(nearBg(o)&&!(ai&&ai[o]>=200)){ lab[o]=nl; q[qt++]=o; } else tm++; }); }
+      const bw=bx1-bx0+1, bh=by1-by0+1;
+      if(near&&qt<=lim&&tf<(tf+tm)*0.3&&Math.max(bw,bh)<=3.5*Math.min(bw,bh)){ for(let i=0;i<qt;i++) M[q[i]]=0; } }
     // fios claros finos que sobram para fora do contorno saem (abertura só nas partes claras)
     const ro=Math.max(1,Math.round(mx/260));
     const erode=(a,n)=>{ for(let t=0;t<n;t++){ const b=new Uint8Array(a); for(let p=0;p<N;p++){ if(!a[p]) continue; const px=p%W; if(px===0||px===W-1||p<W||p>=N-W||!a[p-1]||!a[p+1]||!a[p-W]||!a[p+W]) b[p]=0; } a=b; } return a; };
@@ -3114,9 +3116,9 @@ function cutObjectMask(d,W,H,ai){
   while(qh<qt){ const p=q[qh++]; nb(p,o=>{ if(dF[o]<0&&faint(o)){ dF[o]=dF[p]+1; q[qt++]=o; } }); }
   const T=Math.max(4,Math.round(mx*0.045));
   const lab=new Int32Array(N); let nl=0;
-  for(let p0=0;p0<N;p0++){ if(dF[p0]<0||lab[p0]) continue; nl++; qh=0; qt=0; q[qt++]=p0; lab[p0]=nl; let md=0;
-    while(qh<qt){ const p=q[qh++]; if(dF[p]>md) md=dF[p]; nb(p,o=>{ if(dF[o]>=0&&!lab[o]){ lab[o]=nl; q[qt++]=o; } }); }
-    if(md<=T){ for(let i=0;i<qt;i++) M[q[i]]=0; } }
+  for(let p0=0;p0<N;p0++){ if(dF[p0]<0||lab[p0]) continue; nl++; qh=0; qt=0; q[qt++]=p0; lab[p0]=nl; let md=0, dk=0;
+    while(qh<qt){ const p=q[qh++]; if(dF[p]>md) md=dF[p]; dk+=255-mn(p); nb(p,o=>{ if(dF[o]>=0&&!lab[o]){ lab[o]=nl; q[qt++]=o; } }); }
+    if(md<=T&&dk>=qt*12){ for(let i=0;i<qt;i++) M[q[i]]=0; } }
   // ilhas soltas pequenas saem; buracos pequenos fecham
   { const lab2=new Int32Array(N); let n2=0; const sz=[0]; let big=0;
     for(let p0=0;p0<N;p0++){ if(!M[p0]||lab2[p0]) continue; n2++; qh=0; qt=0; q[qt++]=p0; lab2[p0]=n2;
@@ -3177,8 +3179,13 @@ function cutWork(src,aiCut){
   if(aiCut){ x.clearRect(0,0,w,h); x.drawImage(aiCut,0,0,w,h); const a=x.getImageData(0,0,w,h).data; ai=new Uint8Array(w*h); for(let p=0;p<w*h;p++) ai[p]=a[p*4+3]; }
   return {d,w,h,ai};
 }
+function cutHasAlphaBg(d,w,h){ let n=0,t=0; const st=Math.max(1,Math.floor((w+h)/800));
+  for(let x=0;x<w;x+=st){ for(const y of [0,h-1]){ n++; if(d[(y*w+x)*4+3]<8) t++; } }
+  for(let y=0;y<h;y+=st){ for(const x of [0,w-1]){ n++; if(d[(y*w+x)*4+3]<8) t++; } }
+  return t>=n*0.5; }
 function removeWhiteBg(src,aiCut){
   const {d,w,h,ai}=cutWork(src,aiCut);
+  if(cutHasAlphaBg(d,w,h)){ const c=document.createElement('canvas'); c.width=src.width; c.height=src.height; c.getContext('2d').drawImage(src,0,0); c.alreadyCut=1; return c; }   // v173: já veio sem fundo (PNG transparente): não recorta nada
   const M=cutObjectMask(d,w,h,ai);
   let any=0; for(let p=0;p<w*h;p++) if(!M[p]){ any=1; break; }
   if(!any&&!ai){ const c=document.createElement('canvas'); c.width=src.width; c.height=src.height; c.getContext('2d').drawImage(src,0,0); return c; }
