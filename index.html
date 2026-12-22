@@ -4413,19 +4413,18 @@ function restoreJob(job){
   S.grids.forEach((g,gi)=>{ const jg=job.grids[gi]; if(!jg) return; g.savedAs=jg.savedAs; g.savedIn=jg.savedIn||null; g.dayText=jg.dayText||null; g.pins=jg.pins||{legacy:true}; g.stk=jg.stk||null; g.savedSig=jg.savedSig; g.items=jg.items.map(ji=>({...ji})); if(jg.tpl&&window.TPLS[jg.tpl]) g.tpl=jg.tpl; if(jg.kind) g.kind=jg.kind; if(jg.bd) g.bd=jg.bd; if(jg.nameCase) g.nameCase=jg.nameCase; if(jg.nameSize) g.nameSize=jg.nameSize; if(jg.priceSize) g.priceSize=jg.priceSize; g.form=jg.form||0; if(jg.ink) g.ink=jg.ink; if(jg.seal) g.seal=jg.seal; if(jg.valOwn&&jg.gvalidity){ g.gvalidity=jg.gvalidity; g.valOwn=true; } if(jg.bandOwn){ g.band=jg.band||''; g.bandOwn=true; } });
   $('#in-cities').value=job.citiesOff?'':(job.cities||$('#in-cities').value); if(job.citiesOff) $('#in-cities').dataset.manual='1'; $('#in-from').value=job.from||''; $('#in-to').value=job.to||'';
 }
-function changed(it){ const o=it.orig||{}; return it.name!==o.name||it.price!==o.price||it.club!==o.club||it.unit!==o.unit||it.raw!==it.raw0; }
+function changed(it){ const o=it.orig||{}; return (it.name!==o.name&&it.name!==fixAccents(o.name))||it.price!==o.price||it.club!==o.club||it.unit!==o.unit||it.raw!==it.raw0; }
 function bigRename(a,b){ const A=new Set(tokens(a)), B=new Set(tokens(b)); if(!A.size||!B.size) return true; let inter=0; for(const t of A) if(B.has(t)) inter++; return inter/Math.max(A.size,B.size)<0.5; }
 function onNameChange(gi,it,val){
   const v=val.replace(/\s+/g,' ').trim().toUpperCase(); if(!v) return;
   const replaced=it.added||bigRename(it.raw,v);
   it.name=v;
   if(replaced){ it.raw=v; const u=splitUnit(v); if(/\s(KG)$/i.test(v)){ it.unit='KG'; } autoPickImages(it); toast(it.added?'Produto adicionado: buscando a imagem.':'Produto trocado: busquei a imagem do novo produto.'); }
-  else remember(it,{name:it.name});
+  // a descrição corrigida vale só neste trabalho: planilha nova sempre usa o texto do cliente (v177)
   buildRows(gi); renderSoon(gi);
 }
 function restoreItem(gi,it){
-  const o=it.orig; const k=keyOf(it.raw);
-  if(MEM[k]){ delete MEM[k].name; memSave(MEM); }
+  const o=it.orig;
   const rawChanged=it.raw!==it.raw0;
   Object.assign(it,{name:o.name,price:o.price,club:o.club,unit:o.unit,raw:it.raw0});
   if(rawChanged) autoPickImages(it);
@@ -5199,7 +5198,7 @@ async function applySheet(sh,name,replayFile,forced,reload){
   for(const g of sh.grids) if(g.tpl) await ensureBases(window.TPLS[g.tpl]);
   $('#in-cities').dataset.manual='';
   S.grids=sh.grids.map((g,gi)=>{
-    const items=g.items.map((x,i)=>{ const k=keyOf(x.raw); const m=MEM[k]||{}; return {...x, i, raw0:x.raw, orig:{name:x.name,price:x.price,club:x.club,unit:x.unit}, name:m.name||fixAccents(x.name), imgIds:[], conf:'none', variant:m.variant||'', rot:m.rot||{}, namePos:m.namePos||'', sh:m.sh||null}; });
+    const items=g.items.map((x,i)=>{ const k=keyOf(x.raw); const m=MEM[k]||{}; return {...x, i, raw0:x.raw, orig:{name:x.name,price:x.price,club:x.club,unit:x.unit}, name:fixAccents(x.name), imgIds:[], conf:'none', variant:m.variant||'', rot:m.rot||{}, namePos:m.namePos||'', sh:m.sh||null}; });
     for(const it of items){ const mu=mixedUnit(it.raw); if(mu&&!it.punit){ it.unit=mu; it.orig.unit=mu; } autoPickImages(it); }
     const G={label:g.label+(g.bebidas?' · bebidas':''), items, cities:sh.cities, bebidas:!!g.bebidas, gvalidity:g.validity||null, validity:sh.validity?{...sh.validity}:{from:'',to:''},
       tpl:g.tpl||T0.id, kind:g.kind||null, band:g.bandFull||(g.band?('OFERTA VÁLIDA SOMENTE PARA '+g.band):''), bandOwn:!!g.band, valOwn:!!g.validity, bd:null, title:g.tplHint||sh.title||'', ...(()=>{ const id=g.tpl||T0.id; let nc=null,ns=null; try{ nc=localStorage.getItem('nc:'+id); ns=+localStorage.getItem('ns:'+id)||null; }catch(_){} let ps=null; try{ ps=+localStorage.getItem('ps:'+id)||null; }catch(_){} return {nameCase:nc||undefined,nameSize:ns||undefined,priceSize:ps||undefined}; })()};
