@@ -4371,7 +4371,7 @@ function jobChanged(){ undoSoon(); clearTimeout(JOB.timer); JOB.timer=setTimeout
 // Guarda uma "foto" do trabalho (jobSnapshot, sem os dados de onde foi salvo) 0,7 s depois de cada mudança.
 // Desfazer reabre a foto anterior pelo mesmo caminho do "Trabalhos anteriores" (openSavedJob, quieto).
 const UNDO={stack:[],redo:[],last:null,sheet:null,t:null,busy:false,drag:false,quiet:0};
-function undoSnap(){ if(!S.sheetName||!S.grids.length) return null; const j=jobSnapshot(); delete j.at; for(const g of j.grids){ delete g.savedAs; delete g.savedIn; delete g.savedSig; } return JSON.stringify(j); }
+function undoSnap(){ if(!S.sheetName||!S.grids.length) return null; const j=jobSnapshot(); delete j.at; delete j.tpl;   /* v175: j.tpl é só a última arte desenhada; com layouts diferentes no trabalho criava passos vazios no desfazer */ for(const g of j.grids){ delete g.savedAs; delete g.savedIn; delete g.savedSig; } return JSON.stringify(j); }
 function undoSoon(){ if(UNDO.busy) return; clearTimeout(UNDO.t); UNDO.t=setTimeout(undoTake,700); }
 function undoTake(){ if(UNDO.busy) return; if(UNDO.drag){ undoSoon(); return; } let s=null; try{ s=undoSnap(); }catch(e){ return; } if(!s) return;
   if(UNDO.sheet!==S.sheetName){ UNDO.sheet=S.sheetName; UNDO.stack=[]; UNDO.redo=[]; UNDO.last=s; undoBtns(); return; }
@@ -5057,7 +5057,29 @@ function activate(g){ const T=window.TPLS[g.tpl]||TPL; if(!T) return T;
     return V; }
   return T; }
 function reassignGrid(g){ activate(g); const act=g.items.filter(i=>!i.removed); const sl=autoAssign(act); act.forEach(i=>i.slot=''); for(const [k,i] of Object.entries(sl)) i.slot=k; }
-async function setGridTemplate(g,id){ const T=window.TPLS[id]; if(!T) return; g.tpl=id; g.bd=null; await ensureBases(T); reassignGrid(g); }
+// v175: troca o layout de UMA arte (as outras do trabalho não mudam). Produtos, preços, fotos, tarja e validade ficam.
+// Se o layout novo tem a mesma divisão de quadros (ex.: Encarte Natal -> Ano Novo), cada produto fica no mesmo lugar,
+// com a mesma formação e os mesmos ajustes; senão os produtos são arrumados de novo nos quadros do layout novo.
+const slotKey=V=>V&&V.slots?Object.keys(V.slots).sort().map(k=>k+JSON.stringify(V.slots[k].units)).join('|'):'';
+async function changeLayout(gi,id){
+  const g=S.grids[gi], T=window.TPLS[id], O=tplOfGrid(g); if(!g||!T||!O||T.id===O.id) return;
+  await ensureBases(T); if(T.kind!=='replay') for(let m=T.more;m&&window.TPLS[m];m=window.TPLS[m].more) await ensureBases(window.TPLS[m]);
+  const oldL=O.kind!=='replay', newL=T.kind!=='replay';
+  if(oldL&&!newL&&!g.bandOwn) g.band=$('#in-cities').value.trim();      // os dois tipos de modelo guardam a tarja em lugares diferentes
+  if(!oldL&&newL&&(g.band||'').trim()!==$('#in-cities').value.trim()) g.bandOwn=true;
+  const was=oldL&&newL?slotKey(activate(g)):'', slots=g.items.map(i=>i.slot);
+  g.tpl=id; g.bd=null; g.kind=null; g.form=0; g.pins={}; delete g._lay;
+  let kept=false;
+  if(was){ const V0=activate(g), F=legacyForms(V0,g.items.filter(i=>!i.removed).length), k=F.findIndex(V=>slotKey(V)===was);
+    if(k>=0){ g.form=k; g._lay=F[k].id; g.items.forEach((it,i)=>{ it.slot=slots[i]; }); activate(g); fixHlSlots(g.items,TPL); kept=true; } }
+  if(!kept) reassignGrid(g);
+  buildGridUI(); await renderAll(); jobChanged(); updateSaveState();
+  toast(`Arte ${gi+1} agora está no layout "${T.name}". As outras artes não mudaram.${kept?'':' A divisão dos quadros é outra: confira o lugar dos produtos.'}`);
+}
+function layoutSel(gi,T){
+  return el('select',{class:'gsel glay',title:'Layout desta arte: troca só esta, com os mesmos produtos e preços',onchange:e=>changeLayout(gi,e.target.value)},
+    ...tplList().filter(x=>x.client===T.client&&(x.id===T.id||!x.fixed||T.kind==='replay')).map(x=>el('option',{value:x.id,selected:x.id===T.id},'layout: '+x.name)));
+}
 async function setTemplate(id,reassign){
   const T=window.TPLS[id]; if(!T) return;
   if(T.kind!=='replay') useTemplate(tplPrepare(T)); else { TPL=T; }
@@ -5265,9 +5287,8 @@ function formBtn(gi,g,T){
 function gridTplUI(gi){
   const g=S.grids[gi]; const T=tplOfGrid(g); if(!T) return null;
   const ik=inkSel(g.ink,v=>{ g.ink=v; renderSoon(gi); },'Cor dos preços e descrições de toda a arte');
-  if(T.kind!=='replay') return el('span',{class:'gtpl'},ik,el('span',{class:'gsz',title:'Tamanho das descrições de todos os produtos desta arte'},' letra ',fine(0.6,1.8,0.01,g.nameSize||1,v=>{ g.nameSize=v; try{ localStorage.setItem('ns:'+T.id,v); }catch(_){} renderSoon(gi); },'Tamanho das descrições',true)),formBtn(gi,g,T));
-  const ts=el('select',{class:'gsel',title:'Campanha desta arte',onchange:async e=>{ await setGridTemplate(g,e.target.value); buildGridUI(); await renderAll(); }},
-    ...tplList().filter(x=>x.kind==='replay'&&x.client===T.client).map(x=>el('option',{value:x.id,selected:x.id===T.id},x.name)));
+  if(T.kind!=='replay') return el('span',{class:'gtpl'},layoutSel(gi,T),ik,el('span',{class:'gsz',title:'Tamanho das descrições de todos os produtos desta arte'},' letra ',fine(0.6,1.8,0.01,g.nameSize||1,v=>{ g.nameSize=v; try{ localStorage.setItem('ns:'+T.id,v); }catch(_){} renderSoon(gi); },'Tamanho das descrições',true)),formBtn(gi,g,T));
+  const ts=layoutSel(gi,T);
   activate(g);
   const ks=el('select',{class:'gsel',title:'Grid (quadrados) ou capa (produtos soltos)',onchange:async e=>{ g.kind=e.target.value; g.bd=null; reassignGrid(g); buildGridUI(); await renderAll(); }},
     ...(T.grid?[el('option',{value:'grid',selected:g.kind==='grid'},'Grid')]:[]),el('option',{value:'capa',selected:g.kind==='capa'},'Capa'));
