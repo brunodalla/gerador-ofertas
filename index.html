@@ -1306,14 +1306,18 @@ const HLT_SKIP=/VERIFI|CONFER|\bCD\b|LISTA|\bOBS\b|MANTER|\bFOTO|IMAGEM|\bARTE\b
 function hltClean(t){ return String(t||'').replace(/\s*\|\s*/g,' / ').replace(/\s+\/\s*|\s*\/\s+/g,' / ').replace(/^\s*(DESTACAR|DESTAQUE(\s+(PARA|NO|NA|O|A|DO|DA))?|COLOCAR|INSERIR|ESCREVER|ADICIONAR)\s*:?\s*/i,'').replace(/^["“'(]+|["”')]+$/g,'').replace(/\s+/g,' ').trim().toUpperCase(); }
 function autoHlt(item){ const ns=item.notes||(item.note?[item.note]:[]); return [...new Set(ns.filter(n=>n&&!HLT_SKIP.test(n)).map(hltClean).filter(Boolean))]; }
 function itemHlt(item){ return Array.isArray(item.hlt)?item.hlt:autoHlt(item); }
+const LEVE_PAGUE=/^(.*\bLEVE\s*\d.*?)\s+((?:E\s+)?PAGUE\s*(?:(?:POR|S[OÓ]|APENAS|SOMENTE)\s+)?(?:R\$\s*)?\d+(?:[.,]\d+)?(?:\s*(?:ML|LT|L|LITROS?|KG|GR|G|UND|UNID|UN|UNIDADES?)\b)?)(?:[\s,;:-]+(.+))?$/;
 function hltLines(text){
   const t=String(text||'').toUpperCase().replace(/\s+/g,' ').trim(); if(!t) return [];
-  if(/\s\/\s|\||\n/.test(t)) return t.split(/\s\/\s|\||\n/).map(x=>x.trim()).filter(Boolean);
+  if(/\s\/(\s|$)|\||\n/.test(t)) return t.split(/\s\/(?:\s|$)|\||\n/).map(x=>x.trim()).filter(Boolean);   // "TEXTO /" = uma linha só
   // balanced lines of ~17 letters at most (ties: shorter first line)
   const wrap=s=>{ const w=s.split(' '); if(s.length<=17||w.length<2) return [s]; const n=Math.min(w.length,Math.ceil(s.length/17));
     let best=null; const rec=(i,k,acc)=>{ if(k===1){ const L=[...acc,w.slice(i).join(' ')]; const sc=Math.max(...L.map(x=>x.length))*100+L[0].length; if(!best||sc<best.sc) best={sc,L}; return; }
       for(let j=i+1;j<=w.length-k+1;j++) rec(j,k-1,[...acc,w.slice(i,j).join(' ')]); };
     rec(0,n,[]); return best.L; };
+  // v179: "LEVE 3 PAGUE 2" = LEVE 3 em cima, PAGUE 2 embaixo (o que vier depois vai nas linhas seguintes)
+  const lp=LEVE_PAGUE.exec(t);
+  if(lp) return [...wrap(lp[1].replace(/[\s,;:+-]+$/,'')),...(lp[3]&&!/[\s\d]/.test(lp[3])?[lp[2]+' '+lp[3]]:[lp[2],...hltLines(lp[3])])].map(x=>x.replace(/(\d)\.(\d)/g,'$1,$2'));
   const m=/^(.*\S)\s+((?:R\$\s*)?\d+(?:[.,]\d+)?\s*(?:ML|L|LT|LITROS?|KG|G|GR|UN|UND|UNID)?)$/.exec(t);
   if(m&&m[1].length>3) return [...wrap(m[1]),m[2].replace('.',',')];
   const w=t.split(' '); if(w.length>=2&&t.length<=22){ let b=1,d=1e9; for(let i=1;i<w.length;i++){ const x=Math.abs(w.slice(0,i).join(' ').length-w.slice(i).join(' ').length); if(x<d){ d=x; b=i; } } return [w.slice(0,b).join(' '),w.slice(b).join(' ')]; }
@@ -3991,7 +3995,8 @@ const JOB={key:'',timer:null};
 const LOOK_REV={igu_anonovo:2};
 function sigOf(g){
   return JSON.stringify([ g.tpl, g.kind, g.bd, $('#in-cities')?.value, $('#in-from')?.value, $('#in-to')?.value,
-    g.items.filter(i=>i.slot&&!i.removed).map(i=>[i.slot,i.name,i.unit,i.price,i.club,i.note,i.imgIds,i.rot,i.variant,i.adj,i.iadj,i.namePos,i.sh,i.hlt,i.hadj]).sort(), g.nameCase, g.nameSize, ...(LOOK_REV[g.tpl]?[LOOK_REV[g.tpl]]:[]) ]);
+    g.items.filter(i=>i.slot&&!i.removed).map(i=>[i.slot,i.name,i.unit,i.price,i.club,i.note,i.imgIds,i.rot,i.variant,i.adj,i.iadj,i.namePos,i.sh,i.hlt,i.hadj]).sort(), g.nameCase, g.nameSize, ...(LOOK_REV[g.tpl]?[LOOK_REV[g.tpl]]:[]),
+    ...(g.items.some(i=>i.slot&&!i.removed&&itemHlt(i).some(t=>!/\s\/(\s|$)/.test(t)&&LEVE_PAGUE.test(t)))?['lp2']:[]) ]);   // v179: selo LEVE/PAGUE mudou de linhas
 }
 function itemState(i){ const {cands,conf,multi,missing,...rest}=i; return {...rest,conf,multi,missing}; }
 // v170: data em que o trabalho foi feito. Se a planilha tem o mesmo nome de uma oferta antiga (ex.: "final de semana bigo.xlsx"),
@@ -5591,12 +5596,20 @@ function hltUI(gi,it){
   const add=()=>{ const v=hltClean(inp.value); if(!v) return; set([...act.filter(x=>x!==v),v]); };
   const inp=el('input',{class:'hin',placeholder:'novo destaque (use / para quebrar a linha)',onkeydown:e=>{ if(e.key==='Enter'){ e.preventDefault(); add(); } }});
   return el('div',{class:'adj hlt'},el('b',{},'Destaques:'),
-    ...cand.map(t=>{ const on=act.includes(t); return el('button',{class:'hchip'+(on?' on':''),title:on?'Na arte (clique para tirar)':'Clique para colocar na arte',onclick:()=>set(on?act.filter(x=>x!==t):[...act,t])},(on?'✓ ':'+ ')+t); }),
+    ...cand.map(t=>{ const on=act.includes(t); return el('button',{class:'hchip'+(on?' on':''),title:on?'Na arte (clique para tirar)':'Clique para colocar na arte',onclick:()=>set(on?act.filter(x=>x!==t):[...act,t])},(on?'✓ ':'+ ')+t.replace(/ \/$/,'')); }),
     inp,el('button',{class:'lnk',onclick:add},'adicionar'),
     Array.isArray(it.hlt)?el('button',{class:'lnk',title:'Voltar ao automático (observações da planilha)',onclick:()=>{ delete it.hlt; buildRows(gi); renderSoon(gi); }},'↺'):null,
     ...act.map(t=>{ const a=(it.hadj&&it.hadj[t])||{}; const set=(k,v)=>{ it.hadj={...(it.hadj||{}),[t]:{...((it.hadj&&it.hadj[t])||{}),[k]:v}}; renderSoon(gi); };
-      const ed=el('input',{class:'hin htxt',value:t,style:'width:240px',title:'Edite o texto. Use / para quebrar a linha (ex.: LEVE 3 PAGUE 2 / R$5,99 / CADA NO COMBO). Linha curta fica maior.',onchange:e=>{ const v=hltClean(e.target.value); if(!v||v===t) return; const ha={...(it.hadj||{})}; if(ha[t]){ ha[v]=ha[t]; delete ha[t]; } it.hadj=ha; set0(act.map(x=>x===t?v:x).filter((x,i,a)=>a.indexOf(x)===i)); }});
-      return el('div',{class:'hrow'},ed,' tamanho ',fine(0.3,2.5,0.02,a.s||1,v=>set('s',v),'Tamanho desta caixinha',true),' X ',fine(-700,700,2,a.x||0,v=>set('x',v),'Mover para os lados'),' Y ',fine(-900,900,2,a.y||0,v=>set('y',v),'Mover para cima/baixo'),
+      // v179: a caixa mostra as linhas como saem na arte; Enter quebra, apagar a quebra junta. Atualiza a arte enquanto digita
+      const t0=t, ls0=hltLines(t).join('\n'); let cur=t;
+      const read=v=>{ const L=v.split('\n').map(x=>hltClean(x)).filter(Boolean); if(!L.length) return ''; const flat=L.join(' '), j=L.join(' / ');
+        return hltLines(flat).join('\n')===L.join('\n')?flat:L.length>1?j:/\s\/\s/.test(j)?j:j+' /'; };
+      const put=v=>{ if(!v||v===cur) return false; const now=itemHlt(it); if(now.includes(v)) return false; const ha={...(it.hadj||{})}; if(ha[cur]){ ha[v]=ha[cur]; delete ha[cur]; } it.hadj=ha; it.hlt=now.map(x=>x===cur?v:x); cur=v; t=v; renderSoon(gi); return true; };
+      const fit=()=>{ ed.rows=Math.max(2,ed.value.split('\n').length); };
+      const ed=el('textarea',{class:'hin htxt',style:'width:190px;resize:none;line-height:1.3;text-align:center;text-transform:uppercase',title:'O texto sai na arte com estas mesmas linhas. Enter = quebrar a linha; apagar a quebra = juntar. Cada linha ocupa a largura toda: linha curta fica maior.',
+        oninput:()=>{ fit(); if(ed.value!==ls0||cur!==t0) put(read(ed.value)); },onchange:()=>{ if(cur!==t0||!read(ed.value)) buildRows(gi); }});
+      ed.value=ls0; fit();
+      return el('div',{class:'hrow'},el('span',{style:'font-size:12px;color:var(--mut)'},'Linhas do selo',el('br'),'(Enter quebra)'),ed,' tamanho ',fine(0.3,2.5,0.02,a.s||1,v=>set('s',v),'Tamanho desta caixinha',true),' X ',fine(-700,700,2,a.x||0,v=>set('x',v),'Mover para os lados'),' Y ',fine(-900,900,2,a.y||0,v=>set('y',v),'Mover para cima/baixo'),
         el('button',{class:'lnk',onclick:()=>{ if(it.hadj) delete it.hadj[t]; buildRows(gi); renderSoon(gi); }},'↺')); }));
 }
 function limitAdjUI(gi,it){
