@@ -760,6 +760,22 @@ function addNote(it,t){ t=String(t).replace(/^[(*•\-–\s]+|[)\s]+$/g,'').trim
 function sideValidity(t){ const u=String(t||'').replace(/\b(\d{1,2})\.(\d{1,2})\b/g,'$1/$2');
   if(/AT[EÉ]\s*(O\s+DIA\s+)?\d/i.test(u)&&!/\bDE\s+\d|\d\s*(A|E)\s*\d/i.test(u)){ const v=parseLooseDates(u); return v?{from:'',to:v.to}:null; }
   return parseValidity(u)||parseLooseDates(u)||null; }
+// v182 PRODUTO SEM PREÇO (regra do Bruno): entra na arte com 0,00 e um aviso; quando o mercado mandar o preço é só preencher. it.pend = como veio do cliente.
+const noPrice=it=>!(it.price>0)&&!(it.club>0);
+const PEND_RX=/\bPENDENTES?\b|\b[AÀ]\s+(?:CONFIRMAR|DEFINIR|COMBINAR)\b|\bAGUARDANDO\b|\bSEM\s+PRE[CÇ]O(?![A-Z])|\bFALTA(?:NDO)?\s+(?:O\s+)?(?:PRE[CÇ]O|VALOR)|\bCONFIRMAR\s+(?:O\s+)?(?:PRE[CÇ]O|VALOR)|R\$\s*[-–—_?xX.,\s]*$|\bXX?[.,]XX\b|\?{2,}/i;
+const NOPROD_RX=/^(CAPA|GRID|LAYOUT|OFERTAS?|V[AÁ]LID\w*|P[AÁ]G\w*|BOX|ARTES?|OBS\w*|SEM|COM|EXCETO|LIMITE|N[OA]S?|SABOR(ES)?|CASCO|EMBALAGEM|UNIDADES?|DEST\w*|LEVE|PAGUE|CADA|NESTA|TOD[OA]S|V[AÁ]RI[OA]S|VARIAD[OA]S|DIVERS[OA]S|TIPOS|COLOCAR|DAR|USAR|FAZER|MANTER|FAVOR|TROCAR|INCLUIR|EXCLUSIV\w*|SOMENTE|SEMANA|TABLOIDE|ENCARTE|FOLHETO|INSTA\w*|V[IÍ]DEOS?|GARRAFA|LATA|PACOTE|PCT|FARDO|CAIXA|CLUBE|PRE[CÇ]O|DESCRI\w*|PRODUTOS?|BOM DIA|BOA (TARDE|NOITE)|SEGUE\w*|OL[AÁ])(?![A-ZÀ-Ú])/i;
+const SECT_RX=/MERCEARIA|A[CÇ]OUGUE|HORTI|PADARIA|CONFEIT|BEBIDAS|LIMPEZA|HIGIENE|PERFUMARIA|FRIOS|LATIC|CONGELAD|BAZAR|CARNES|BOMBONIERE|EMP[OÓ]RIO|NATALIN|ESPECIAL|SE[CÇ][AÃ]O|SETOR|DESTAQUE|CAMPANHA|SUPER\s+OFERTA|FEIR[AÃ]O/i;
+const MES_RX=/\b(JANEIRO|FEVEREIRO|MAR[CÇ]O|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO)\b/i;
+const pendClean=t=>String(t||'').replace(/^[\s•\-–—*·]+/,'').replace(/\s+/g,' ').trim();
+const pendWords=t=>(t.match(/[A-Za-zÀ-ú]{3,}/g)||[]).length;
+// texto que não é produto: recado, título de seção, data
+const pendNot=t=>!t||t.length>90||/^\(/.test(t)||/:\s*$/.test(t)||/\d\/\d/.test(t)||NOPROD_RX.test(t)||DAYS_RX.test(t)||MES_RX.test(t)||!/[A-Za-zÀ-ú]{3}/.test(t);
+// "Refrigerante 2 L", "Picanha KG": tem medida, então é produto
+function looksProd(l){ const t=pendClean(l); if(pendNot(t)) return false; const m=/\d+(?:[.,]\d+)?\s*(KG|GRS?|G|ML|LTS?|LITROS?|L|UN|UND|UNID\w*|ROLOS?|MTS?|M|CM)\b/i.exec(t); return !!(m&&pendWords(t.slice(0,m.index)))||/[A-Za-zÀ-ú]{3,}\s+(KG|UND?)\.?$/i.test(t); }
+// tira o recado do nome: "Água Mineral — Pendente de marca, volume e preço" -> "Água Mineral"
+function pendName(l){ let t=pendClean(l); const m=PEND_RX.exec(t); if(m){ const tail=t.slice(m.index+m[0].length); t=t.slice(0,m.index); for(let k=null;k!==t;){ k=t; t=t.replace(/[\s—–\-|:(,;.]+$/,'').replace(/(^|[\s(])(PRE[CÇ]OS?|VALOR|MARCA|VOLUME|TAMANHO|PRODUTO|COM|DE|DO|DA|O|A|E)$/i,'$1').replace(/R?\$\s*$/,''); } if(!pendWords(t)) t=pendClean(tail.replace(/^[\s—–\-|:),;.]+/,'').replace(/^(DE|DO|DA)\s+/i,'')); } return t.trim(); }
+function pendItem(l){ const n=pendName(l), lm=/LIMITE\s[^|,;]*/i.exec(l); if(!n||pendNot(n)) return null; const it=parseItemLine((n+(lm&&!/LIMITE/i.test(n)?' '+lm[0]:'')).replace(/\s*\|\s*/g,' ')+' | 0,00'); if(!it) return null; it.price=null; it.club=null; it.pend=String(l).replace(/\s+/g,' ').trim(); return it; }
+const pendToast=()=>{ const n=S.grids.filter(g=>!g.storyOf).flatMap(g=>g.items.filter(i=>!i.removed&&noPrice(i)).map(i=>i.name)); if(n.length) toast((n.length>1?'Produtos sem preço':'Produto sem preço')+' (entrou com 0,00, é só preencher): '+n.join(', '),'err'); };
 function parseOfferSheet(rows){
   const title=(rows[0]&&rows[0][0])||'';
   let cities='';
@@ -781,15 +797,16 @@ function parseOfferSheet(rows){
     if(!cur){ cur={label:'ARTE',items:[],note:'',bebidas:false,validity:null}; grids.push(cur); }
     if(/NESTA EMBALAGEM|SAI POR/i.test(a)&&cur.items.length){ const last=cur.items[cur.items.length-1]; addNote(last,[a,r[1],r[2]].filter(x=>x!=null&&String(x).trim()).map(x=>typeof x==='number'?x.toFixed(2).replace('.',','):x).join(' ')); continue; }
     const P=parsePer(r[1]), Cc=parsePer(r[2]);
-    if(P.v==null&&Cc.v==null){ const last=cur.items[cur.items.length-1]; if(last&&looksNote(a)){ addNote(last,a); rest.forEach(x=>addNote(last,x)); } else skipped.push(a); continue; }
+    const pTxt=[a,r[1],r[2]].map(x=>String(x??'')).join(' '), pend=P.v==null&&Cc.v==null&&!pendNot(pendName(a))&&(PEND_RX.test(pTxt)||looksProd(a)||(!looksNote(a)&&!SECT_RX.test(a)&&a.length<=70));
+    if(P.v==null&&Cc.v==null&&!pend){ const last=cur.items[cur.items.length-1]; if(last&&looksNote(a)){ addNote(last,a); rest.forEach(x=>addNote(last,x)); } else skipped.push(a); continue; }
     let note=rest.filter(n=>!/^DAR DESTAQUE/i.test(n)&&!/^LAYOUT\b/i.test(String(n).trim())).join(' · ');   // "LAYOUT NATAL" é recado para o designer, não vai na arte
-    let raw=a; const hl=isYellow(r.fill&&r.fill[0])||DESTAQUE_RX.test(raw)||DESTAQUE_RX.test(note);
+    let raw=pend?pendName(a):a; const hl=isYellow(r.fill&&r.fill[0])||DESTAQUE_RX.test(raw)||DESTAQUE_RX.test(note);
     if(DESTAQUE_RX.test(raw)){ raw=raw.replace(/[-–—.(\s]*\b(PRODUTO\s+(EM\s+)?)?DESTAQUE\b[^)]*\)?\.?\s*$/i,'').trim(); }
     const {name,unit}=splitUnit(raw);
     note=note.replace(/^\s*(PRODUTO\s+(EM\s+)?)?DESTAQUE\.?\s*$/i,'');
     const notes=note?note.split(' · '):[];
     const it={hl,raw,name,unit,price:P.v,club:Cc.v,note,notes};
-    if(P.per) it.punit=P.per; if(Cc.per) it.cunit=Cc.per;
+    if(P.per) it.punit=P.per; if(Cc.per) it.cunit=Cc.per; if(noPrice(it)) it.pend=a;
     cur.items.push(it);
   }
   for(const g of grids) if(g.items.length&&g.items.length<=2&&g.items.every(i=>/P[ÃA]O\s+FRANC/i.test(i.name||i.raw))&&(grids.filter(x=>x.items.length).length>1||/SEPARAD|ESPECIAL/i.test(g.label))) g.pao=true;   // arte separada só do pão francês
@@ -870,7 +887,12 @@ async function decodeImageFile(file){
 
 // ---------- outras entradas: planilha Bigolin, texto (Word/ODT) Proner e Destak ----------
 function docTableLines(rows){
-  const PR=/^\s*(R\$\s*)?\d{1,4}[.,]\d{2}\s*(\w{0,3})\s*$/i; let clubCols=new Set(), normCols=new Set(); const out=[];
+  const PR=/^\s*(R\$\s*)?\d{1,4}[.,]\d{2}\s*(\w{0,3})\s*$/i;
+  // v182: colunas de preço da tabela; linha com nome e sem nenhum preço ganha "SEM PREÇO" (título de seção não)
+  const PC=new Set(); { const c={}; let n=0; for(const r of rows){ const k=r.cells.map((x,i)=>PR.test(String(x||''))?i:-1).filter(i=>i>=0); if(k.length) n++; k.forEach(i=>c[i]=(c[i]||0)+1); } for(const i in c) if(c[i]*2>=n) PC.add(+i); }
+  const caps=t=>t===t.toUpperCase(), mix=rows.some(r=>r.cells.some(c=>PR.test(String(c||'')))&&!caps(String(r.cells[0]||'')));
+  const noP=cells=>{ if(!PC.size||cells.length<=Math.max(...PC)||[...PC].some(k=>/[A-Za-z0-9]/.test(cells[k]||''))) return false; const t=cells.filter(Boolean).join(' '); if(pendNot(t)||PEND_RX.test(t)) return false; return looksProd(t)||(!SECT_RX.test(t)&&!(mix&&caps(t))); };
+  let clubCols=new Set(), normCols=new Set(); const out=[];
   for(const r of rows){ const cells=r.cells.map(c=>String(c||'').trim());
     // cabeçalho: nenhuma célula com preço e alguma com CLUBE / NORMAL
     if(!cells.some(c=>/\d[.,]\d{2}/.test(c))&&cells.some(c=>/CLUBE|S[OÓ]CIO|NORMAL/i.test(c))){ clubCols=new Set(); normCols=new Set(); cells.forEach((c,k)=>{ if(/CLUBE|S[OÓ]CIO/i.test(c)&&!/SEM\s+CLUBE|N[AÃ]O\s+S[OÓ]CIO/i.test(c)) clubCols.add(k); else if(/NORMAL|SEM\s+CLUBE|N[AÃ]O\s+S[OÓ]CIO/i.test(c)) normCols.add(k); }); continue; }
@@ -879,6 +901,7 @@ function docTableLines(rows){
     if(!cc.size&&!normCols.size&&pc.length===2&&parsePrice(cells[pc[1]].replace(/R\$\s*/,''))<parsePrice(cells[pc[0]].replace(/R\$\s*/,''))) cc=new Set([pc[1]]);
     const c0=Math.min(...cc);
     const parts=[]; cells.forEach((c,k)=>{ if(!c) return; parts.push(cc.has(k)&&PR.test(c)?'CLUBE '+c:(normCols.has(k)&&k>c0&&PR.test(c)?'NORMAL '+c:c)); });
+    if(noP(cells)) parts.push('SEM PREÇO');
     const t=parts.join(' | '); out.push(r.hl&&t?t+' ★':t); }
   return out;
 }
@@ -973,15 +996,17 @@ function parseTextOffers(lines,fname){
   lines=merged.map(normDates);
   const arts=[], skipped=[]; let camp=null, sec=null, title='', validity=null, cities='';
   const newSec=(label,kind,band)=>{ sec={label,items:[],kind,band:band||(camp&&camp.band)||'',camp}; arts.push(sec); };
-  for(let raw of lines){
+  for(const [li,raw] of lines.entries()){
     const l=raw.replace(/\s+/g,' ').trim();
     if(!l){ if(sec&&sec.items.length&&sec.auto) sec=null; else if(sec&&sec.explicit&&sec.items.length){ (sec.brk=sec.brk||[]); if(sec.brk[sec.brk.length-1]!==sec.items.length) sec.brk.push(sec.items.length); } continue; }
     PRICE_RX.lastIndex=0;
     let hasPrice=PRICE_RX.test(l); PRICE_RX.lastIndex=0;
     // "TABLOIDE 03.08", "ENCARTE 06/10": a title with a date, not a product priced 3,08
     if(hasPrice&&/^(TABLOIDE|ENCARTE|FOLHETO|OFERTAS?|CAPA|GRID|SEMANA DO PRE[CÇ]O BAIXO)\b[\s:–-]*\d{1,2}[.,/]\d{1,2}([.,/]\d{2,4})?\s*$/i.test(l)) hasPrice=false;
-    // v180: produto que o cliente ainda não definiu ("Água Mineral — Pendente de marca, volume e preço"): avisa, sem abrir outra arte
-    if(!hasPrice&&sec&&sec.items.length&&/\bPENDENTE|\bA\s+(CONFIRMAR|DEFINIR)\b/i.test(l)){ skipped.push(l); continue; }
+    // v182: produto sem preço ("Água Mineral — Pendente de marca, volume e preço", "Refrigerante 2 L", nome sozinho no meio da lista) entra na arte com 0,00
+    if(!hasPrice&&(sec||camp)&&!isCampaignHeader(l)){ const near=k=>{ const x=lines[k]||''; PRICE_RX.lastIndex=0; const y=PRICE_RX.test(x); PRICE_RX.lastIndex=0; return y||PEND_RX.test(x)||looksProd(x); }, caps=t=>t===t.toUpperCase();
+      const mid=()=>sec&&sec.items.length&&near(li-1)&&near(li+1)&&pendWords(l)>=2&&!looksNote(l)&&!SECT_RX.test(l)&&!pendNot(pendClean(l))&&!(caps(l)&&!caps(lines[li+1]));
+      if(PEND_RX.test(l)||looksProd(l)||mid()){ const it=pendItem(l); if(it){ if(!sec){ newSec(camp.title,null,''); sec.auto=true; } sec.items.push(it); continue; } if(PEND_RX.test(l)&&sec&&sec.items.length){ skipped.push(l); continue; } } }
     if(!hasPrice){
       const hdr=isCampaignHeader(l)||/^[A-ZÇÃÁÉÍÓÚÂÊÔ\- –]{6,}\s*[-–—]\s*\d/.test(l)||(!title&&/\d{1,2}\s*(a|e)\s*\d{1,2}\/\d{1,2}/i.test(l))
         ||(/\d{1,2}\/\d{1,2}/.test(l)&&(DAYS_RX.test(l)||/EXCLUSIV|SOMENTE/i.test(l))&&!/:\s*$/.test(l));
@@ -1003,7 +1028,7 @@ function parseTextOffers(lines,fname){
         const it0=hp&&/[A-Za-zÀ-ú]{3,}\s+[A-Za-zÀ-ú0-9]{2,}/.test(head)?parseItemLine(head):null;
         if(it0){ addNote(it0,l.slice(mk.index)); if(!sec){ newSec(camp?camp.title:'ARTE',null,''); sec.auto=true; } sec.items.push(it0); continue; }
         if(lastIt){ addNote(lastIt,l); continue; } } }
-    const it=parseItemLine(l); if(!it) continue;
+    const it=parseItemLine(l); if(!it) continue; if(noPrice(it)) it.pend=l;
     if(!sec){ newSec(camp?camp.title:'ARTE',null,''); sec.auto=true; }
     sec.items.push(it);
   }
@@ -1035,7 +1060,7 @@ function parseBigolinRows(rows,fname){
     if(!r) continue; const a=String(r[0]||'').trim(), b=String(r[1]||'').replace(/\s+/g,' ').trim(); const c=r[2];
     if(!b) continue;
     const pr=c!=null?parsePrice(c):null;
-    if(pr==null){ const lst=camp&&[...camp.capa,...camp.grid].pop(); if(lst&&looksNote(b)){ addNote(lst,b); continue; } if(/^insta/i.test(b)){ if(camp) camp.version=(camp.version||1)+1; continue; }
+    if(pr==null){ const lst=camp&&[...camp.capa,...camp.grid].pop(); if(camp&&!pendNot(pendName(b))&&(looksProd(b)||PEND_RX.test(b+' '+String(c??''))||/CAPA|GRID/i.test(a))){ const it=pendItem(b); if(it){ (/CAPA/i.test(a)?camp.capa:camp.grid).push(it); continue; } } if(lst&&looksNote(b)){ addNote(lst,b); continue; } if(/^insta/i.test(b)){ if(camp) camp.version=(camp.version||1)+1; continue; }
       camp={title:b,validity:parseLooseDates(b),capa:[],grid:[]}; arts.push(camp); if(!title){ title=b; validity=camp.validity; } continue; }
     if(!camp){ camp={title:fname,validity:parseLooseDates(fname),capa:[],grid:[]}; arts.push(camp); }
     const {name,unit}=splitUnit(b.toUpperCase());
@@ -3652,7 +3677,7 @@ function ckRun(){
   const CH=src&&src.changes?ckEntries(src.changes.flatMap(t=>String(t).split('\n'))):[];
   const all=[]; S.grids.forEach((g,gi)=>g.items.forEach(it=>all.push({g,gi,it})));
   // casa cada produto da arte com a linha do cliente (um para um, pelos nomes mais parecidos)
-  const pairs=[]; for(const x of all){ const q=[x.it.raw0,x.it.raw,x.it.orig&&x.it.orig.name,x.it.name].filter(Boolean);
+  const pairs=[]; for(const x of all){ if(x.it.pend) continue; const q=[x.it.raw0,x.it.raw,x.it.orig&&x.it.orig.name,x.it.name].filter(Boolean);
     E.forEach((e,ei)=>{ let s=0; for(const n of q) s=Math.max(s,ckSim(n,e.desc)); if(s>=0.45) pairs.push({x,ei,s}); }); }
   pairs.sort((a,b)=>b.s-a.s); const used=new Set(), match=new Map();
   const rpt=x=>x.g.storyOf||(x.g.kind==='capa'&&x.g.tpl==='pro_encarte');   // v180: capa e stories repetem produtos das páginas do encarte
@@ -3664,12 +3689,12 @@ function ckRun(){
     const e=match.get(x);
     // ---- produto na arte ----
     if(!it.slot) add('err','fora','Este produto ficou fora da arte (sem posição).');
-    if(it.price==null&&it.club==null) add('err','semprec','Produto sem preço.');
+    if(noPrice(it)) add('err','semprec','Produto sem preço: está com 0,00 na arte. Preencha quando o mercado mandar.'+(it.pend&&PEND_RX.test(it.pend)?' O cliente escreveu: "'+it.pend+'".':''));
     if(it.price!=null&&it.club!=null&&it.club>=it.price) add('warn','clubealto',`O preço do clube (R$ ${fmtP(it.club)}) não é menor que o normal (R$ ${fmtP(it.price)}).`);
     // ---- com o que o cliente mandou ----
     if(src){
       if(!e){ if(it.added) add('info','novo','Produto incluído à mão / pelas alterações do cliente: não está na planilha/texto original.');
-        else add('warn','semlinha','Não encontrei este produto no que o cliente mandou. Confira o nome.'); }
+        else if(!it.pend) add('warn','semlinha','Não encontrei este produto no que o cliente mandou. Confira o nome.'); }
       else {
         let ref=[...e.prices]; let viaChg=false;
         if(it.cliChg||it.added){ for(const c of CH) if(Math.max(ckSim(it.name,c.desc),ckSim(it.raw||'',c.desc))>=0.45){ ref=[...ref,...c.prices]; viaChg=true; } }
@@ -4022,7 +4047,7 @@ function itemState(i){ const {cands,conf,multi,missing,...rest}=i; return {...re
 function jobMade(j){ const c=j.created||j.at||0; const m=/^(\d{1,2})\/(\d{1,2})/.exec(j.from||'');
   if(c&&j.at&&m){ const cd=new Date(c); let d=new Date(cd.getFullYear(),+m[2]-1,+m[1]); if(d<c-60*864e5) d=new Date(cd.getFullYear()+1,+m[2]-1,+m[1]); if(d-c>20*864e5) return j.at; }
   return c; }
-function jobSnapshot(){ const CR=JOB.created||(JOB.created={}); return {v:4,tpl:TPL&&TPL.id,sheet:S.sheetName,title:S.jobTitle||'',at:Date.now(),created:CR[S.sheetName]||(CR[S.sheetName]=Date.now()),src:S.src||null,ckIgnore:S.ckIgnore||[],cities:$('#in-cities').value,citiesOff:!!($('#in-cities').dataset.manual&&!$('#in-cities').value.trim()),from:$('#in-from').value,to:$('#in-to').value,
+function jobSnapshot(){ const CR=JOB.created||(JOB.created={}); return {v:4,pv:1,tpl:TPL&&TPL.id,sheet:S.sheetName,title:S.jobTitle||'',at:Date.now(),created:CR[S.sheetName]||(CR[S.sheetName]=Date.now()),src:S.src||null,ckIgnore:S.ckIgnore||[],cities:$('#in-cities').value,citiesOff:!!($('#in-cities').dataset.manual&&!$('#in-cities').value.trim()),from:$('#in-from').value,to:$('#in-to').value,
   grids:S.grids.map(g=>({label:g.label,extra:!!g.extra,eid:g.eid||null,storyOf:g.storyOf||null,brand:g.brand||null,own:!!g.own,form:g.form||0,tpl:g.tpl||null,kind:g.kind||null,bd:g.bd||null,nameCase:g.nameCase||null,nameSize:g.nameSize||null,priceSize:g.priceSize||null,ink:g.ink||null,seal:g.seal||null,dayText:g.dayText||null,pins:g.pins||null,stk:g.stk||null,savedAs:g.savedAs||null,savedIn:g.savedIn||null,savedSig:g.savedSig||null,
     band:g.band||'',bandOwn:!!g.bandOwn,valOwn:!!g.valOwn,title:g.title||'',gvalidity:g.gvalidity||null,bebidas:!!g.bebidas,cities:g.cities||'',validity:g.validity||null,items:g.items.map(itemState)}))}; }
 // ---- trabalhos anteriores: reabrir sem a planilha (tudo fica guardado no navegador) ----
@@ -4503,7 +4528,7 @@ async function applyRevision(file){
       const seen=new Set();
       for(const ni of ng.items){
         const k=keyOf(ni.raw); const it=byKey.get(k);
-        if(it){ seen.add(it);
+        if(it){ seen.add(it); if(!noPrice(ni)) delete it.pend;
           const ch=[]; if(it.orig.price!==ni.price){ ch.push(`preço ${fmtBR(it.orig.price)} → ${fmtBR(ni.price)}`); it.price=ni.price; it.orig.price=ni.price; }
           if(it.orig.club!==ni.club){ ch.push(`clube ${fmtBR(it.orig.club)} → ${fmtBR(ni.club)}`); it.club=ni.club; it.orig.club=ni.club; }
           if(it.removed&&ch.length) ch.push('continua fora da arte (você tirou)');
@@ -4870,7 +4895,7 @@ Regras:
 ${tl}
 - Produto: nome em MAIÚSCULAS do jeito que o cliente escreveu, com marca e tamanho (ex.: "ARROZ TIO JOÃO 5KG"), corrigindo só erros óbvios de digitação e acentos. Não ponha preço, limite nem "destaque" no nome.
 - unidade: "KG" quando o preço é por quilo; senão "UND".
-- preco: preço normal com vírgula ("4,99"); clube: preço do clube/sócio ("" se não tiver). Se só existe o preço do clube, preco = "".
+- preco: preço normal com vírgula ("4,99"); clube: preço do clube/sócio ("" se não tiver). Se só existe o preço do clube, preco = "". Produto que o cliente citou sem preço (faltando, pendente, a confirmar) NUNCA fica de fora: entra na lista com preco e clube "", e vai nos avisos.
 - destaque: true se o cliente marcou como destaque (★, "destaque", produto principal).
 - obs: observações do produto, em MAIÚSCULAS. Limite sempre no formato "LIMITE DE 5UN POR CLIENTE" (ou KG, PCT…). Outras: "EXCETO ZERO LACTOSE", "SABORES VARIADOS" etc.
 - avisos: frases curtas em português simples sobre o que ficou em dúvida ou parece errado no texto do cliente (produto sem preço, preço estranho, clube maior que o normal, data faltando, linha que você não entendeu). Lista vazia se está tudo claro.
@@ -4887,7 +4912,7 @@ function aiPasteText(res){
     if(sx) out.push(sx+':');
     for(const p of (a.produtos||[])){
       const pr=String(p.preco||'').trim(), cl=String(p.clube||'').trim();
-      out.push(`${String(p.nome||'').toUpperCase().trim()}${pr?' '+pr:''}${p.unidade==='KG'?' KG':''}${cl?' CLUBE PAGA '+cl:''}${p.destaque?' DESTAQUE':''}`);
+      out.push(`${String(p.nome||'').toUpperCase().trim()}${pr?' '+pr:cl?'':' 0,00'}${p.unidade==='KG'?' KG':''}${cl?' CLUBE PAGA '+cl:''}${p.destaque?' DESTAQUE':''}`);
       for(const o of (p.obs||[])) if(String(o).trim()) out.push('('+String(o).toUpperCase().trim()+')');
     }
     out.push('');
@@ -4901,11 +4926,10 @@ async function aiLoadSheet(P,forced){
     const items=[];
     for(const p of (a.produtos||[])){ const name=String(p.nome||'').toUpperCase().replace(/\s+/g,' ').trim(); if(!name) continue;
       const price=String(p.preco||'').trim()?parsePrice(p.preco):null, club=String(p.clube||'').trim()?parsePrice(p.clube):null;
-      if(price==null&&club==null) continue;
       const notes=(p.obs||[]).map(o=>String(o).toUpperCase().trim()).filter(Boolean);
       const it={raw:name,name,unit:p.unidade==='KG'?'KG':'UND',price,club,hl:!!p.destaque,note:notes.join(' · '),notes};
       if(/\bA?\s*CADA\s*(CEM|100)\s*G/i.test(name+' '+notes.join(' '))) it.punit='100G';
-      items.push(it); }
+      if(noPrice(it)){ it.price=null; it.club=null; it.pend=name; } items.push(it); }
     if(!items.length) continue;
     const title=String(a.titulo||'').toUpperCase().trim(), cid=String(a.cidade||'').toUpperCase().trim(), sec=String(a.secao||'').toUpperCase().trim();
     const v=a.de?{from:a.de,to:a.ate||a.de}:null;
@@ -5295,7 +5319,8 @@ async function applySheet(sh,name,replayFile,forced,reload){
   if(job&&job.grids&&!loadSheetBuffer.fresh){ const nb=job.grids.findIndex(g=>g.extra), ex=nb<0?[]:job.grids.slice(nb);   // artes extras (criadas pelo "+ Nova arte") vêm depois das da planilha
     if(ex.length&&ex.every(g=>g.extra)&&nb===S.grids.length) for(const jg of ex){ if(jg.tpl&&window.TPLS[jg.tpl]) await ensureBases(window.TPLS[jg.tpl]);
       S.grids.push({label:jg.label||'ARTE EXTRA',items:[],cities:sh.cities,bebidas:!!jg.bebidas,gvalidity:jg.gvalidity||null,validity:jg.validity||(sh.validity?{...sh.validity}:{from:'',to:''}),tpl:(jg.tpl&&window.TPLS[jg.tpl])?jg.tpl:T0.id,kind:jg.kind||null,band:jg.band||'',bandOwn:!!jg.bandOwn,valOwn:!!jg.valOwn,bd:null,title:jg.title||'',extra:true}); } }
-  if(job&&job.grids&&job.grids.length===S.grids.length&&!loadSheetBuffer.fresh){ restoreJob(job); resumed=true; if(job.src&&job.src.changes) S.src.changes=job.src.changes; S.ckIgnore=job.ckIgnore||[];
+  if(job&&job.grids&&job.grids.length===S.grids.length&&!loadSheetBuffer.fresh){ const PB=S.grids.map(g=>g.items.filter(i=>i.pend)); restoreJob(job); resumed=true;
+    if(!job.pv) S.grids.forEach((g,gi)=>{ for(const it of PB[gi]){ if(g.items.some(x=>keyOf(x.raw0||x.raw)===keyOf(it.raw0))) continue; it.i=Math.max(-1,...g.items.map(x=>x.i))+1; it.slot=''; g.items.push(it); activate(g); it.slot=freeSlot(g)||''; } }); if(job.src&&job.src.changes) S.src.changes=job.src.changes; S.ckIgnore=job.ckIgnore||[];
     // destaques vêm sempre da planilha; trabalhos salvos antes desta versão têm as posições refeitas
     S.grids.forEach((g,gi)=>{ const hk=new Set(((sh.grids[gi]||{}).items||[]).filter(x=>x.hl).map(x=>keyOf(x.raw)));
       g.items.forEach(it=>{ if(!it.added&&!g.extra) it.hl=hk.has(keyOf(it.raw0)); });
@@ -5304,7 +5329,7 @@ async function applySheet(sh,name,replayFile,forced,reload){
     }); }
   loadSheetBuffer.fresh=false;
   setStatus('st-sheet',`${name} · ${replayFile?[...new Set(S.grids.map(g=>tplOfGrid(g).name))].join(', '):TPL.client+' '+TPL.name} · ${S.grids.length} arte(s) · ${S.grids.reduce((a,g)=>a+g.items.length,0)} produtos`,true);
-  if(sh.skipped&&sh.skipped.length) toast('Linhas sem preço ignoradas: '+sh.skipped.join(', '));
+  pendToast(); if(sh.skipped&&sh.skipped.length) toast('Linhas sem preço que não parecem produto: '+sh.skipped.join(', '));
   if(resumed) toastAction(`Continuei o trabalho salvo desta planilha (${new Date(job.at).toLocaleString('pt-BR')}).`,'Começar do zero',async()=>{ loadSheetBuffer.fresh=true; try{ await reload(); }catch(e){ console.error(e); toast('Erro: '+e.message,'err'); } });
   if(!sh.validity) toast('Não achei a data no título da planilha — preencha a validade.','err');
   buildGridUI(); await renderAll();
@@ -5344,6 +5369,7 @@ async function renderGrid(gi){
   if(ED.gi===gi){ if(ED.mode==='fit'||ED.pend){ ED.pend=false; edPlace(); } else edGuides(); edBounds(g).catch(e=>console.error(e)); }
   const tot=SLOT_ORDER.length, mn=tot>=7?tot-2:Math.max(1,tot-1);
   const n=g.items.filter(i=>!i.removed&&i.slot).length, out=g.items.filter(i=>!i.removed&&!i.slot).length, cb=$('#cnt-'+gi);
+  { const np=$('#np-'+gi), L=g.items.filter(i=>!i.removed&&noPrice(i)); if(np){ np.hidden=!L.length; np.textContent=L.length>1?`${L.length} produtos sem preço (0,00)`:'sem preço (0,00): '+((L[0]||{}).name||''); np.title=L.map(i=>i.name).join('\n'); } }
   if(cb){ cb.hidden=n>=mn&&!out; cb.textContent=out?`${out} produto(s) sem lugar — este modelo tem ${tot} espaços`:`só ${n} produtos — o mínimo desta arte é ${mn}`; }
   for(const it of g.items){ const sel=$(`#var-${gi}-${it.i}`); if(sel&&!it.variant&&used[it.slot]&&VAR_LABEL[used[it.slot]]) sel.options[0].textContent='Automático ('+VAR_LABEL[used[it.slot]]+')'; }
 }
@@ -5433,7 +5459,7 @@ function buildGridUI(){
     const issues=(tplOfGrid(g)||{}).fixed?0:g.items.filter(i=>i.conf==='low'||i.conf==='none').length;
     const card=el('section',{class:'grid',id:'grid-'+gi},
       el('div',{class:'gh'},el('h2',{},`Arte ${gi+1}`),el('span',{class:'sub'},g.label),gridTplUI(gi),gridMetaUI(gi),encBrandUI(gi,tplOfGrid(g),g),
-        el('span',{class:'badge bad',id:'cnt-'+gi,hidden:true}),
+        el('span',{class:'badge bad',id:'cnt-'+gi,hidden:true}),el('span',{class:'badge bad',id:'np-'+gi,hidden:true}),
         el('span',{class:'badge '+(issues?'warn':'ok'),id:'iss-'+gi},issues?`${issues} imagem(ns) para conferir`:'imagens ok'),
         el('span',{class:'badge',id:'sv-'+gi}),
         el('span',{class:'sp'}),
@@ -5535,7 +5561,7 @@ function buildRows(gi){
     const slotSel=el('select',{class:'slot',title:'Posição na arte (troca com o produto que estiver lá)',onchange:e=>swapSlot(gi,it,e.target.value)},
       el('option',{value:''},'—'),...SLOT_ORDER.map(s=>el('option',{value:s,selected:it.slot===s},s)));
     const nameIn=el('textarea',{class:'nm',rows:2,placeholder:'Nome do produto (como na planilha)',onchange:e=>onNameChange(gi,it,e.target.value)}); nameIn.value=it.name;
-    const pIn=el('input',{class:'pr',value:it.price!=null?it.price.toFixed(2):'',onchange:e=>{ it.price=parsePrice(e.target.value); buildRows(gi); renderSoon(gi); }});
+    const pIn=el('input',{class:'pr',placeholder:'0,00',value:it.price!=null?it.price.toFixed(2):'',onchange:e=>{ it.price=parsePrice(e.target.value); buildRows(gi); renderSoon(gi); }});
     const cIn=el('input',{class:'pr',placeholder:'—',value:it.club!=null?it.club.toFixed(2):'',onchange:e=>{ it.club=parsePrice(e.target.value); buildRows(gi); renderSoon(gi); }});
     const UNITS=['UND','KG','KG/UND','UND/KG','CADA 100G'], norm=u=>u&&(unitLines(u)||[])[0]==='CADA'?'CADA 100G':u;
     // the club price can have its own unit (ex.: normal per KG, club R$ 3,49 CADA 100G)
@@ -5548,7 +5574,7 @@ function buildRows(gi){
     const flag=el('span',{class:'flag',id:`fl-${gi}-${it.i}`});
     const isOpen=OPEN.has(okey(gi,it));
     const toggle=()=>{ openRow(gi,it,!isOpen); setActiveRow(gi,it); buildRows(gi); };
-    const pz=it.club!=null?['R$ '+fmtBR(it.price),' · clube ',el('b',{},fmtBR(it.club))]:[el('b',{},'R$ '+fmtBR(it.price)),' '+(it.punit||it.unit||'')];
+    const pz=noPrice(it)?[el('b',{style:'color:#ff6b5e'},'R$ 0,00 · falta o preço')]:it.club!=null?['R$ '+fmtBR(it.price),' · clube ',el('b',{},fmtBR(it.club))]:[el('b',{},'R$ '+fmtBR(it.price)),' '+(it.punit||it.unit||'')];
     const body=isOpen?null:el('button',{class:'rowbar',title:'Abrir os ajustes deste produto',onclick:toggle},el('span',{class:'nmx'},it.name||'(sem nome)'),flag,el('span',{class:'pz'},...pz),el('span',{class:'chev'}));
     const row=el('div',{class:'row'+(isOpen?'':' closed'),id:`row-${gi}-${it.i}`,onmousedown:()=>setActiveRow(gi,it),ondragover:e=>{e.preventDefault(); row.classList.add('drop');},ondragleave:()=>row.classList.remove('drop'),ondrop:async e=>{e.preventDefault(); row.classList.remove('drop'); const f=e.dataTransfer.files[0]; if(f) return openNewImage(gi,it,f); const u=e.dataTransfer.getData('text/uri-list'); if(u){ try{ const r=await fetch(u); openNewImage(gi,it,await r.blob()); }catch(err){ toast('Não consegui baixar essa imagem arrastada. Use "Copiar imagem" + Ctrl+V.','err'); } } }},
       slotSel,
@@ -5897,7 +5923,8 @@ async function downloadAll(){
   for(let gi=0;gi<S.grids.length;gi++){ dl(await gridBlob(gi),artFileName(gi)); await new Promise(r=>setTimeout(r,450)); }
   toast(`${S.grids.length} arte(s) baixada(s) em PNG.`);
 }
-async function downloadGrid(gi){ dl(await gridBlob(gi),artFileName(gi)); }
+const pendWarn=L=>{ const n=L.flatMap(gi=>S.grids[gi].items.filter(i=>!i.removed&&i.slot&&noPrice(i)).map(i=>i.name)); if(n.length) toast('Atenção: tem produto com 0,00 na arte, falta o preço: '+[...new Set(n)].join(', '),'err'); };
+async function downloadGrid(gi){ pendWarn([gi]); dl(await gridBlob(gi),artFileName(gi)); }
 // ---- pasta das artes prontas (Google Drive "Ofertas Mercados") ----
 async function outRoot(pick){
   if(gdClientId()){   // direto no Google Drive: pasta "Ofertas Mercados" na raiz do Meu Drive (criada se não existir)
@@ -5922,7 +5949,7 @@ async function outLabel(){ const inp=$('#in-out'); if(!inp) return; let nm=outRo
 async function saveAll(){
   if(!S.grids.length) return;
   const todo=S.grids.map((g,gi)=>gi).filter(gi=>needsSave(gi));
-  if(!todo.length){ toast('Todas as artes já estão salvas.'); return; }
+  if(!todo.length){ toast('Todas as artes já estão salvas.'); return; } pendWarn(todo);
   // computador: grava na pasta "Ofertas Mercados" (Google Drive):  Cliente / AAAA-MM-DD Oferta (validade) / Oferta validade - N.png
   if(!document.body.classList.contains('mobile')&&(gdClientId()||window.showDirectoryPicker)){
     let root=null; try{ if(gdClientId()&&!gdOnline()) toast('Entrando no Google Drive…'); root=await outRoot(false); }catch(e){ if(e.name!=='AbortError') toast('Não consegui abrir a pasta: '+e.message,'err'); return; }
