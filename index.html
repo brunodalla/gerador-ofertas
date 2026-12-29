@@ -137,6 +137,27 @@ dialog h3{font-size:16px}
 .nib figure{margin:0;text-align:center;font-size:12px;color:var(--mut)} .nib canvas{width:100%;aspect-ratio:1;border:1px solid var(--line2);border-radius:10px;background:#fff}
 .nib .chk canvas{background:repeating-conic-gradient(#2a2b2f 0 25%,#232428 0 50%) 0 0/16px 16px}
 .nic{padding:0 16px 16px} .modes{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* v183: tela de recorte no estilo dos apps de recorte (palco grande + painel do lado) */
+#newimg{max-width:1120px;width:min(1120px,96vw)}
+.nib2{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;padding:14px 16px}
+.ni-stage{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ni-stage canvas{width:100%;max-height:62vh;aspect-ratio:1;object-fit:contain;border:1px solid var(--line2);border-radius:12px;cursor:pointer;background:repeating-conic-gradient(#e9e9ec 0 25%,#fff 0 50%) 0 0/20px 20px}
+.ni-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}
+.ni-bar .nisw{flex:none;box-sizing:border-box;width:26px;min-width:26px;height:26px;border-radius:50%;border:2px solid var(--line2);cursor:pointer;padding:0;margin:0}
+.ni-bar .nisw.on{border-color:var(--or);box-shadow:0 0 0 2px var(--or)}
+.ni-bar .nisw[data-bg=xadrez]{background:repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/10px 10px}
+.ni-bar input[type=color]{width:30px;height:28px;border:0;background:none;padding:0;cursor:pointer}
+.ni-bar .cmp{border:1px solid var(--line2);background:var(--card2);color:var(--ink);border-radius:99px;padding:6px 12px;font:inherit;cursor:pointer;user-select:none;touch-action:none}
+.ni-bar .cmp:active{background:var(--or);color:#fff;border-color:var(--or)}
+.ni-side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.ni-thumbs{display:grid;grid-template-columns:1fr 1fr;gap:8px} .ni-thumbs figure{margin:0;text-align:center;font-size:11.5px;color:var(--mut)}
+.ni-thumbs canvas{width:100%;aspect-ratio:1;border:1px solid var(--line2);border-radius:8px;background:#fff}
+#newimg .ni-side .modes{flex-direction:column;align-items:stretch;gap:6px}
+#newimg .ni-side .modes button{text-align:left;padding:9px 12px;border-radius:10px;line-height:1.25}
+#newimg .ni-side .modes button small{display:block;font-size:11.5px;opacity:.75;font-weight:400}
+#newimg .ni-side .modes button.big{font-weight:700}
+#newimg .ni-side .bc{flex-direction:column;align-items:stretch;gap:6px;margin:0} #newimg .ni-side .bc label{justify-content:space-between} #newimg .ni-side .bc input{width:150px}
+#newimg .ni-side .st{min-height:34px}
 .modes button{border:1px solid var(--line2);background:var(--card2);color:var(--ink);border-radius:99px;padding:6px 13px;font:inherit;cursor:pointer} .modes button.on{background:var(--or);border-color:var(--or);color:#fff}
 .sharp{margin-left:auto;font-size:13px} .nm2{display:grid;gap:4px;font-size:12px;color:var(--mut);margin-top:10px} .nm2 input{font-size:14px;font-weight:600}
 .nia{display:flex;justify-content:flex-end;gap:10px;margin-top:12px}
@@ -174,7 +195,7 @@ body.mobile .desk,body.nofs .desk{display:none!important}
  .slot{width:52px;font-size:15px} .th{max-width:none}
  .fine input[type=range]{width:64px} .fnum{width:44px} .adj>b{width:auto;margin-right:4px}
  #actions{flex-wrap:nowrap;gap:6px;padding:8px;bottom:6px} #actions .st,#actions label.btn{display:none} #actions .btn{flex:1;padding:10px 6px;font-size:13px;text-align:center;white-space:normal;line-height:1.2}
- dialog{max-width:96vw} .nib{grid-template-columns:1fr 1fr} .nib figure:first-child{display:none}
+ dialog{max-width:96vw} .nib{grid-template-columns:1fr 1fr} .nib figure:first-child{display:none} .nib2{grid-template-columns:1fr} .ni-stage canvas{max-height:50vh}
  #zoom img{height:auto;width:94vw}
  #toasts{left:10px;right:10px} .toast{max-width:none}
  .jobrow{flex-wrap:wrap}
@@ -342,16 +363,23 @@ body.bankmode main{display:none} body.bankmode #bankview{display:block}
   <div class="nia"><button class="btn" id="ck-again">Conferir de novo</button><span style="flex:1"></span><button class="btn pri" id="ck-close">Fechar</button></div></div></dialog>
 <dialog id="picker"><div class="pkh"><input id="pk-q" placeholder="Buscar produto na biblioteca…"><button class="btn" id="pk-close">Fechar</button></div><div id="pk-title"></div><div id="pk-res"></div></dialog>
 <dialog id="newimg"><div class="nih"><b>Nova imagem</b><span id="ni-prod"></span></div>
-  <div class="nib">
-    <figure><canvas id="ni-a" width="300" height="300"></canvas><figcaption>Original</figcaption></figure>
-    <figure><canvas id="ni-b" width="300" height="300"></canvas><figcaption>Na arte</figcaption></figure>
-    <figure class="chk"><canvas id="ni-c" width="300" height="300" title="Clique para corrigir à mão" style="cursor:pointer"></canvas><figcaption>Recorte (clique para corrigir à mão)</figcaption></figure>
+  <div class="nib2">
+    <div class="ni-stage">
+      <canvas id="ni-c" width="720" height="720" title="Clique para corrigir à mão"></canvas>
+      <div class="ni-bar">Fundo:
+        <button class="nisw on" data-bg="xadrez" title="Transparente (xadrez)"></button><button class="nisw" data-bg="#ffffff" style="background:#fff" title="Branco"></button><button class="nisw" data-bg="#fe8800" style="background:#fe8800" title="Laranja"></button><button class="nisw" data-bg="#000000" style="background:#000" title="Preto"></button><input type="color" id="ni-bgc" value="#2f6fde" title="Outra cor de fundo só para conferir">
+        <span style="flex:1"></span><button class="cmp" id="ni-cmp" title="Segure apertado para ver a foto original">👁 Segure para ver a original</button>
+      </div>
+    </div>
+    <div class="ni-side">
+      <div class="ni-thumbs"><figure><canvas id="ni-a" width="200" height="200"></canvas><figcaption>Original</figcaption></figure><figure><canvas id="ni-b" width="200" height="200"></canvas><figcaption>Na arte</figcaption></figure></div>
+      <div class="modes"><button data-m="ia" class="big" title="IA nova: entende o produto em qualquer fundo e tira sombra e reflexo">✨ Recorte inteligente<small>IA no seu computador, sem custo. Qualquer fundo, tira sombra e reflexo.</small></button><button data-m="branco" title="Rápido, sem IA: tira só o fundo branco">Só fundo branco<small>Rápido, sem IA</small></button><button data-m="orig">Manter como está</button><button id="ni-fix" class="fix" disabled title="Pincel para apagar ou trazer de volta partes do produto">✎ Corrigir à mão</button>
+      <label class="sharp"><input type="checkbox" id="ni-sharp"> Melhorar nitidez</label></div>
+      <div class="bc"><label>Brilho <input type="range" id="ni-bri" min="-60" max="60" step="1" value="0"><span id="ni-briv">0</span></label><label>Contraste <input type="range" id="ni-con" min="-60" max="60" step="1" value="0"><span id="ni-conv">0</span></label><button class="lnk" id="ni-bcr" title="Voltar brilho e contraste ao original">↺ voltar brilho e contraste</button></div>
+    <div id="ni-st" class="st"></div>
+    </div>
   </div>
   <div class="nic">
-    <div class="modes"><button data-m="branco" title="Rápido, sem IA: tira só o fundo branco">Só fundo branco</button><button data-m="ia" title="A IA entende o produto e tira sombra e reflexo (demora um pouco)">Recorte com IA</button><button data-m="orig">Manter como está</button><button id="ni-fix" class="fix" disabled title="Pincel para apagar ou trazer de volta partes do produto">✎ Corrigir à mão</button>
-    <label class="sharp"><input type="checkbox" id="ni-sharp"> Melhorar nitidez</label></div>
-    <div class="bc"><label>Brilho <input type="range" id="ni-bri" min="-60" max="60" step="1" value="0"><span id="ni-briv">0</span></label><label>Contraste <input type="range" id="ni-con" min="-60" max="60" step="1" value="0"><span id="ni-conv">0</span></label><button class="lnk" id="ni-bcr" title="Voltar brilho e contraste ao original">↺</button></div>
-    <div id="ni-st" class="st"></div>
     <label class="nm2">Salvar no banco com o nome<input id="ni-name"></label>
     <div class="nia"><button class="btn" id="ni-ps" title="Manda a foto original para o Photoshop recortar com o 'Remover plano de fundo' dele">Recortar no Photoshop</button><span style="flex:1"></span><button class="btn" id="ni-cancel">Cancelar</button><button class="btn pri" id="ni-save" disabled>Salvar no banco e usar</button></div>
   </div></dialog>
@@ -2880,6 +2908,47 @@ async function loadBgLib(onProgress){
   BGLIB=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
   return BGLIB;
 }
+// ---------- v183: "Recorte inteligente" — IA BiRefNet (licença MIT) rodando no próprio navegador ----------
+// O arquivo da IA (~98 MB) vem do Hugging Face só na primeira vez e fica guardado no navegador (Cache Storage).
+// Placa de vídeo (WebGPU) quando houver; senão processador (WASM). Otimização de grafo desligada: ligada, a máscara sai listrada.
+const CUTAI={model:'https://huggingface.co/studioludens/birefnet-lite-512/resolve/main/onnx/model_fp16.onnx',size:512,
+  ort:'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/',cache:'recorte-ia-v1',onp:null};
+let CUTSESSP=null;
+async function cutModelBytes(){
+  let cache=null; try{ cache=await caches.open(CUTAI.cache); const hit=await cache.match(CUTAI.model); if(hit) return new Uint8Array(await hit.arrayBuffer()); }catch(e){ cache=null; }
+  const r=await fetch(CUTAI.model); if(!r.ok) throw new Error('não consegui baixar a IA ('+r.status+')');
+  const tot=+r.headers.get('content-length')||98484532, rd=r.body.getReader(), parts=[]; let got=0;
+  for(;;){ const {done,value}=await rd.read(); if(done) break; parts.push(value); got+=value.length; if(CUTAI.onp) CUTAI.onp(Math.min(99,Math.round(got/tot*100))); }
+  const buf=new Uint8Array(got); let o=0; for(const q of parts){ buf.set(q,o); o+=q.length; }
+  if(cache){ try{ await cache.put(CUTAI.model,new Response(buf,{headers:{'content-type':'application/octet-stream'}})); }catch(e){ console.warn('cache IA',e); } }
+  return buf;
+}
+function loadCutAI(){
+  if(!CUTSESSP) CUTSESSP=(async()=>{
+    const ort=await import(CUTAI.ort+'ort.all.min.mjs'); ort.env.wasm.wasmPaths=CUTAI.ort;
+    const bytes=await cutModelBytes(); let sess=null, ep='wasm';
+    if(navigator.gpu){ try{ sess=await ort.InferenceSession.create(bytes,{executionProviders:['webgpu'],graphOptimizationLevel:'disabled'}); ep='webgpu'; }catch(e){ console.warn('WebGPU indisponível, usando o processador',e); sess=null; } }
+    if(!sess) sess=await ort.InferenceSession.create(bytes,{executionProviders:['wasm'],graphOptimizationLevel:'disabled'});
+    return {ort,sess,ep};
+  })().catch(e=>{ CUTSESSP=null; throw e; });
+  return CUTSESSP;
+}
+// devolve um canvas do tamanho da foto, com o fundo já transparente segundo a IA
+async function cutAI(src){
+  const {ort,sess}=await loadCutAI(); const S=CUTAI.size, N=S*S;
+  const c=document.createElement('canvas'); c.width=S; c.height=S; const x=c.getContext('2d',{willReadFrequently:true});
+  x.fillStyle='#fff'; x.fillRect(0,0,S,S); x.imageSmoothingQuality='high'; x.drawImage(src,0,0,S,S);
+  const d=x.getImageData(0,0,S,S).data, f=new Float32Array(3*N), mn=[0.485,0.456,0.406], sd=[0.229,0.224,0.225];
+  for(let i=0;i<N;i++) for(let k=0;k<3;k++) f[k*N+i]=(d[i*4+k]/255-mn[k])/sd[k];
+  const res=await sess.run({[sess.inputNames[0]]:new ort.Tensor('float32',f,[1,3,S,S])}); const o=res[sess.outputNames[sess.outputNames.length-1]].data;
+  const m=x.createImageData(S,S); for(let i=0;i<N;i++) m.data[i*4+3]=255/(1+Math.exp(-o[i]));
+  x.putImageData(m,0,0);
+  const W=src.width, H=src.height, out=document.createElement('canvas'); out.width=W; out.height=H; const ox=out.getContext('2d');
+  ox.drawImage(src,0,0); ox.globalCompositeOperation='destination-in'; ox.imageSmoothingQuality='high'; ox.drawImage(c,0,0,W,H); ox.globalCompositeOperation='source-over';
+  return out;
+}
+let NI_BG='xadrez';
+function niStage(){ if(!NI) return; const cv=$('#ni-c'); if(NI.peek){ drawPreview(cv,NI.src,'#fff'); return; } drawPreview(cv,NI.out||null,NI_BG==='xadrez'?null:NI_BG); }
 function drawPreview(canvas,img,bg){
   const x=canvas.getContext('2d'); x.clearRect(0,0,canvas.width,canvas.height);
   if(bg){ x.fillStyle=bg; x.fillRect(0,0,canvas.width,canvas.height); }
@@ -2893,16 +2962,17 @@ async function openNewImage(gi,it,blob){
   if(!src){ toast('Não consegui ler essa imagem. Tente "Copiar imagem" de novo ou salvar o arquivo.','err'); return; }
   NI={gi,it,blob,src,out:null,mode:''}; $('#ni-bri').value=0; $('#ni-con').value=0;
   $('#ni-name').value=it.name; $('#ni-prod').textContent=it.raw;
-  drawPreview($('#ni-a'),src,'#fff'); drawPreview($('#ni-b'),null);
+  drawPreview($('#ni-a'),src,'#fff'); drawPreview($('#ni-b'),null); drawPreview($('#ni-c'),null);
   $('#ni-save').disabled=true; $('#newimg').showModal();
-  runRemoval('branco');   // v153b: abre rápido no fundo branco; a IA só quando o Bruno clicar
+  runRemoval('branco');
+  setTimeout(()=>loadCutAI().catch(e=>console.warn('IA de recorte',e)),400);   // v183: já vai preparando a IA (fica guardada no navegador)   // v153b: abre rápido no fundo branco; a IA só quando o Bruno clicar
 }
 // brilho e contraste do recorte (foto apagada), aplicados antes de salvar no banco
 function bcCanvas(src,b,c){ if(!b&&!c) return src; const o=document.createElement('canvas'); o.width=src.width; o.height=src.height; const x=o.getContext('2d'); x.drawImage(src,0,0);
   const d=x.getImageData(0,0,o.width,o.height), a=d.data, bf=1+b/100, cf=1+c/100; const lut=new Uint8ClampedArray(256); for(let v=0;v<256;v++) lut[v]=((v*bf)-128)*cf+128;
   for(let i=0;i<a.length;i+=4){ a[i]=lut[a[i]]; a[i+1]=lut[a[i+1]]; a[i+2]=lut[a[i+2]]; } x.putImageData(d,0,0); return o; }
 function applyBC(){ if(!NI||!NI.cut) return; const b=+$('#ni-bri').value, c=+$('#ni-con').value; $('#ni-briv').textContent=(b>0?'+':'')+b; $('#ni-conv').textContent=(c>0?'+':'')+c;
-  NI.out=bcCanvas(NI.cut,b,c); drawPreview($('#ni-b'),NI.out,'#fe8800'); drawPreview($('#ni-c'),NI.out,null); }
+  NI.out=bcCanvas(NI.cut,b,c); drawPreview($('#ni-b'),NI.out,'#fe8800'); niStage(); }
 async function runRemoval(mode){
   if(!NI) return; NI.mode=mode; const my=NI;
   document.querySelectorAll('#newimg .modes button[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
@@ -2912,13 +2982,23 @@ async function runRemoval(mode){
     if(mode==='ia'){
       // prévia rápida (só fundo branco) enquanto a IA trabalha
       try{ const q=removeWhiteBg(my.src); if(NI!==my) return; NI.raw=q; NI.edited=false; niFinish(); $('#ni-save').disabled=true; $('#ni-fix').disabled=true; }catch(e){}
-      st.textContent='Carregando a IA de recorte… (só demora na primeira vez)';
-      const lib=await loadBgLib();
-      const rm=lib.removeBackground||lib.default;
-      st.textContent='Removendo o fundo com IA…';
-      const out=await rm(my.blob,{model:'isnet_fp16',output:{format:'image/png'},progress:(k,c,t)=>{ if(t) st.textContent=`Baixando a IA de recorte: ${Math.round(c/t*100)}%`; }});
+      let aiCut=null;
+      try{
+        st.textContent='Preparando a IA de recorte… (na primeira vez ela é baixada, depois fica guardada)';
+        CUTAI.onp=v=>{ if(NI===my&&NI.mode==='ia') st.textContent=`Baixando a IA de recorte (só na primeira vez): ${v}%`; };
+        await loadCutAI(); CUTAI.onp=null; if(NI!==my) return;
+        st.textContent='Recortando com a IA…';
+        aiCut=await cutAI(my.src);
+      }catch(e){   // reserva: a IA antiga (imgly)
+        console.warn('IA nova falhou, usando a antiga',e); CUTAI.onp=null; if(NI!==my) return;
+        st.textContent='Carregando a IA reserva…';
+        const lib=await loadBgLib(); const rm=lib.removeBackground||lib.default;
+        const out=await rm(my.blob,{model:'isnet_fp16',output:{format:'image/png'},progress:(k,c,t)=>{ if(t) st.textContent=`Baixando a IA reserva: ${Math.round(c/t*100)}%`; }});
+        aiCut=await createImageBitmap(out);
+      }
+      if(NI!==my) return;
       st.textContent='Ajustando o recorte…';
-      raw=refineCut(my.src,await createImageBitmap(out));
+      raw=refineCut(my.src,aiCut);
     } else if(mode==='branco'){
       st.textContent='Removendo o fundo branco…'; raw=removeWhiteBg(my.src);
     } else { raw=document.createElement('canvas'); raw.width=my.src.width; raw.height=my.src.height; raw.getContext('2d').drawImage(my.src,0,0); }
@@ -3478,7 +3558,7 @@ async function bvCutout(blob,name,label){
     let settled=false; const res=v=>{ if(!settled){ settled=true; res0(v); } };
     NI={gi:null,it:null,blob,src,out:null,mode:'',bankCb:res}; $('#ni-bri').value=0; $('#ni-con').value=0;
     $('#ni-name').value=name||''; $('#ni-prod').textContent=label||''; $('#newimg').classList.add('bkmode');
-    drawPreview($('#ni-a'),src,'#fff'); drawPreview($('#ni-b'),null); $('#ni-save').disabled=true; $('#ni-save').textContent='Usar este recorte';
+    drawPreview($('#ni-a'),src,'#fff'); drawPreview($('#ni-b'),null); drawPreview($('#ni-c'),null); $('#ni-save').disabled=true; $('#ni-save').textContent='Usar este recorte';
     const d=$('#newimg'); const done=()=>{ d.removeEventListener('close',done); d.classList.remove('bkmode'); $('#ni-save').textContent='Salvar no banco e usar'; if(NI&&NI.bankCb===res) NI=null; res(null); };
     d.addEventListener('close',done); d.showModal(); runRemoval('branco');
   });
@@ -6040,6 +6120,9 @@ window.addEventListener('DOMContentLoaded',async()=>{
   try{ const bd=await IDB.get('dir.banco'); if(bd){ BANK.dir=bd; if(await bd.queryPermission({mode:'readwrite'})==='granted') loadBank(); else { $('#btn-bank').textContent='Reabrir banco '+bd.name; setStatus('st-lib','Clique para reabrir o banco '+bd.name,null); } } }catch(e){}
   document.addEventListener('paste',handlePaste);
   document.querySelectorAll('#newimg .modes button[data-m]').forEach(b=>b.onclick=()=>runRemoval(b.dataset.m)); $('#ni-fix').onclick=cfOpen; $('#ni-c').onclick=()=>{ if(NI&&NI.raw) cfOpen(); }; cfInit();
+  document.querySelectorAll('#newimg .ni-bar .nisw').forEach(b=>b.onclick=()=>{ NI_BG=b.dataset.bg; document.querySelectorAll('#newimg .ni-bar .nisw').forEach(q=>q.classList.toggle('on',q===b)); niStage(); });
+  $('#ni-bgc').oninput=e=>{ NI_BG=e.target.value; document.querySelectorAll('#newimg .ni-bar .nisw').forEach(q=>q.classList.remove('on')); niStage(); };
+  { const c=$('#ni-cmp'), on=v=>{ if(NI){ NI.peek=v; niStage(); } }; c.onpointerdown=e=>{ e.preventDefault(); on(true); }; c.onpointerup=c.onpointerleave=c.onpointercancel=()=>on(false); }
   $('#ni-sharp').onchange=()=>NI&&NI.raw&&niFinish();
   for(const id of ['ni-bri','ni-con']) $('#'+id).oninput=()=>{ cancelAnimationFrame(applyBC.r); applyBC.r=requestAnimationFrame(applyBC); };
   $('#ni-bcr').onclick=()=>{ $('#ni-bri').value=0; $('#ni-con').value=0; applyBC(); };
