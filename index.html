@@ -141,7 +141,7 @@ dialog h3{font-size:16px}
 #newimg{max-width:1120px;width:min(1120px,96vw)}
 .nib2{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;padding:14px 16px}
 .ni-stage{display:flex;flex-direction:column;gap:8px;min-width:0}
-.ni-stage canvas{width:100%;max-height:62vh;aspect-ratio:1;object-fit:contain;border:1px solid var(--line2);border-radius:12px;cursor:pointer;background:repeating-conic-gradient(#e9e9ec 0 25%,#fff 0 50%) 0 0/20px 20px}
+.ni-stage canvas{align-self:center;width:auto;height:min(62vh,700px);max-width:100%;aspect-ratio:1;border:1px solid var(--line2);border-radius:12px;cursor:pointer;background:repeating-conic-gradient(#e9e9ec 0 25%,#fff 0 50%) 0 0/20px 20px}
 .ni-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}
 .ni-bar .nisw{flex:none;box-sizing:border-box;width:26px;min-width:26px;height:26px;border-radius:50%;border:2px solid var(--line2);cursor:pointer;padding:0;margin:0}
 .ni-bar .nisw.on{border-color:var(--or);box-shadow:0 0 0 2px var(--or)}
@@ -195,7 +195,7 @@ body.mobile .desk,body.nofs .desk{display:none!important}
  .slot{width:52px;font-size:15px} .th{max-width:none}
  .fine input[type=range]{width:64px} .fnum{width:44px} .adj>b{width:auto;margin-right:4px}
  #actions{flex-wrap:nowrap;gap:6px;padding:8px;bottom:6px} #actions .st,#actions label.btn{display:none} #actions .btn{flex:1;padding:10px 6px;font-size:13px;text-align:center;white-space:normal;line-height:1.2}
- dialog{max-width:96vw} .nib{grid-template-columns:1fr 1fr} .nib figure:first-child{display:none} .nib2{grid-template-columns:1fr} .ni-stage canvas{max-height:50vh}
+ dialog{max-width:96vw} .nib{grid-template-columns:1fr 1fr} .nib figure:first-child{display:none} .nib2{grid-template-columns:1fr} .ni-stage canvas{height:auto;width:100%}
  #zoom img{height:auto;width:94vw}
  #toasts{left:10px;right:10px} .toast{max-width:none}
  .jobrow{flex-wrap:wrap}
@@ -2930,30 +2930,48 @@ async function cutModelBytes(){
   if(cache){ try{ await cache.put(CUTAI.model,new Response(buf,{headers:{'content-type':'application/octet-stream'}})); }catch(e){ console.warn('cache IA',e); } }
   return buf;
 }
+// v186: no PC do Bruno a placa de vídeo (WebGPU) devolveu a máscara vazia. Agora a IA faz um teste rápido
+// numa imagem de mentira antes de usar a placa; se o teste ou o recorte de verdade vier vazio/estranho, usa o processador.
+function cutPrep(src,S){ const c=document.createElement('canvas'); c.width=S; c.height=S; const x=c.getContext('2d',{willReadFrequently:true});
+  x.fillStyle='#fff'; x.fillRect(0,0,S,S); x.imageSmoothingQuality='high'; if(src) x.drawImage(src,0,0,S,S); return {c,x}; }
+async function cutRun(ort,sess,x,S){ const N=S*S, d=x.getImageData(0,0,S,S).data, f=new Float32Array(3*N), mn=[0.485,0.456,0.406], sd=[0.229,0.224,0.225];
+  for(let i=0;i<N;i++) for(let k=0;k<3;k++) f[k*N+i]=(d[i*4+k]/255-mn[k])/sd[k];
+  const res=await sess.run({[sess.inputNames[0]]:new ort.Tensor('float32',f,[1,3,S,S])}); return res[sess.outputNames[sess.outputNames.length-1]].data; }
+// máscara saudável: sem NaN, nem vazia nem cheia
+function cutMaskOk(o){ let on=0; for(let i=0;i<o.length;i++){ const v=o[i]; if(!(v===v)||!isFinite(v)) return false; if(v>0) on++; } const fr=on/o.length; return fr>0.002&&fr<0.995; }
+async function cutSelfTest(ort,sess){ const S=CUTAI.size, {x}=cutPrep(null,S);
+  x.fillStyle='#c8325a'; x.beginPath(); x.roundRect(S*0.32,S*0.2,S*0.36,S*0.62,S*0.06); x.fill(); x.fillStyle='#1d3f9a'; x.fillRect(S*0.36,S*0.42,S*0.28,S*0.14);
+  const o=await cutRun(ort,sess,x,S); if(!cutMaskOk(o)) return false;
+  const at=(fx,fy)=>o[Math.round(fy*S)*S+Math.round(fx*S)]; return at(0.5,0.5)>0&&at(0.5,0.3)>0&&at(0.05,0.05)<0&&at(0.95,0.95)<0; }
+async function cutWasmSession(ort,bytes){ return ort.InferenceSession.create(bytes,{executionProviders:['wasm'],graphOptimizationLevel:'disabled'}); }
 function loadCutAI(){
   if(!CUTSESSP) CUTSESSP=(async()=>{
     const ort=await import(CUTAI.ort+'ort.all.min.mjs'); ort.env.wasm.wasmPaths=CUTAI.ort;
-    const bytes=await cutModelBytes(); let sess=null, ep='wasm';
-    if(navigator.gpu){ try{ sess=await ort.InferenceSession.create(bytes,{executionProviders:['webgpu'],graphOptimizationLevel:'disabled'}); ep='webgpu'; }catch(e){ console.warn('WebGPU indisponível, usando o processador',e); sess=null; } }
-    if(!sess) sess=await ort.InferenceSession.create(bytes,{executionProviders:['wasm'],graphOptimizationLevel:'disabled'});
-    return {ort,sess,ep};
+    const bytes=await cutModelBytes(); let sess=null, ep='wasm', noGpu=false; try{ noGpu=localStorage.getItem('cutai.ep')==='wasm'; }catch(e){}
+    if(navigator.gpu&&!noGpu){ try{ sess=await ort.InferenceSession.create(bytes,{executionProviders:['webgpu'],graphOptimizationLevel:'disabled'}); ep='webgpu';
+        if(!(await cutSelfTest(ort,sess))){ console.warn('IA na placa de vídeo deu máscara errada no teste; usando o processador'); try{ localStorage.setItem('cutai.ep','wasm'); }catch(e){} try{ sess.release&&sess.release(); }catch(e){} sess=null; ep='wasm'; } }
+      catch(e){ console.warn('WebGPU indisponível, usando o processador',e); sess=null; ep='wasm'; } }
+    if(!sess) sess=await cutWasmSession(ort,bytes);
+    return {ort,sess,ep,bytes};
   })().catch(e=>{ CUTSESSP=null; throw e; });
   return CUTSESSP;
 }
-// devolve um canvas do tamanho da foto, com o fundo já transparente segundo a IA
+// devolve um canvas do tamanho da foto, com o fundo já transparente segundo a IA (null se a IA falhar)
 async function cutAI(src){
-  const {ort,sess}=await loadCutAI(); const S=CUTAI.size, N=S*S;
-  const c=document.createElement('canvas'); c.width=S; c.height=S; const x=c.getContext('2d',{willReadFrequently:true});
-  x.fillStyle='#fff'; x.fillRect(0,0,S,S); x.imageSmoothingQuality='high'; x.drawImage(src,0,0,S,S);
-  const d=x.getImageData(0,0,S,S).data, f=new Float32Array(3*N), mn=[0.485,0.456,0.406], sd=[0.229,0.224,0.225];
-  for(let i=0;i<N;i++) for(let k=0;k<3;k++) f[k*N+i]=(d[i*4+k]/255-mn[k])/sd[k];
-  const res=await sess.run({[sess.inputNames[0]]:new ort.Tensor('float32',f,[1,3,S,S])}); const o=res[sess.outputNames[sess.outputNames.length-1]].data;
+  const L=await loadCutAI(); const S=CUTAI.size, N=S*S; const {c,x}=cutPrep(src,S);
+  let o=await cutRun(L.ort,L.sess,x,S);
+  if(!cutMaskOk(o)&&L.ep==='webgpu'){   // placa de vídeo falhou nesta foto: passa para o processador e repete
+    console.warn('máscara vazia na placa de vídeo; repetindo no processador'); try{ localStorage.setItem('cutai.ep','wasm'); }catch(e){}
+    L.sess=await cutWasmSession(L.ort,L.bytes); L.ep='wasm'; o=await cutRun(L.ort,L.sess,x,S); }
+  if(!cutMaskOk(o)) return null;
   const m=x.createImageData(S,S); for(let i=0;i<N;i++) m.data[i*4+3]=255/(1+Math.exp(-o[i]));
   x.putImageData(m,0,0);
   const W=src.width, H=src.height, out=document.createElement('canvas'); out.width=W; out.height=H; const ox=out.getContext('2d');
   ox.drawImage(src,0,0); ox.globalCompositeOperation='destination-in'; ox.imageSmoothingQuality='high'; ox.drawImage(c,0,0,W,H); ox.globalCompositeOperation='source-over';
   return out;
 }
+function cutEmpty(cv){ if(!cv||!cv.width||!cv.height) return true; const S=64, c=document.createElement('canvas'); c.width=S; c.height=S; const x=c.getContext('2d',{willReadFrequently:true});
+  x.drawImage(cv,0,0,S,S); const d=x.getImageData(0,0,S,S).data; let on=0; for(let i=3;i<d.length;i+=4) if(d[i]>40) on++; return on<S*S*0.004; }
 let NI_BG='xadrez';
 function niStage(){ if(!NI) return; const cv=$('#ni-c'); if(NI.peek){ drawPreview(cv,NI.src,'#fff'); return; } drawPreview(cv,NI.out||null,NI_BG==='xadrez'?null:NI_BG); }
 function drawPreview(canvas,img,bg){
@@ -2996,6 +3014,7 @@ async function runRemoval(mode){
         await loadCutAI(); CUTAI.onp=null; if(NI!==my) return;
         st.textContent='Recortando com a IA…';
         aiCut=await cutAI(my.src);
+        if(!aiCut) throw new Error('a IA não achou o produto nesta foto');
       }catch(e){   // reserva: a IA antiga (imgly)
         console.warn('IA nova falhou, usando a antiga',e); CUTAI.onp=null; if(NI!==my) return;
         st.textContent='Carregando a IA reserva…';
@@ -3010,9 +3029,12 @@ async function runRemoval(mode){
       st.textContent='Removendo o fundo branco…'; raw=removeWhiteBg(my.src);
     } else { raw=document.createElement('canvas'); raw.width=my.src.width; raw.height=my.src.height; raw.getContext('2d').drawImage(my.src,0,0); }
     if(NI!==my) return;
+    if(mode!=='orig'&&cutEmpty(raw)){   // v186: nunca mostrar "Pronto" com o recorte vazio
+      if(NI.raw&&!cutEmpty(NI.raw)){ niFinish(); st.textContent='A IA não conseguiu recortar esta foto. Ficou o recorte do fundo branco; confira ou use "✎ Corrigir à mão".'; return; }
+      st.textContent='O recorte saiu vazio nesta foto. Use "Manter como está" e depois "✎ Corrigir à mão", ou tente outra imagem.'; return; }
     NI.raw=raw; NI.edited=false; niFinish();
     if(raw&&raw.alreadyCut&&mode!=='orig'){ st.textContent='Esta imagem já veio sem fundo (transparente): mantive como está, sem recortar nada.'; return; }
-    st.textContent= mode==='ia'?'Pronto. Confira o recorte nos dois fundos. Se faltar ou sobrar alguma parte, use "✎ Corrigir à mão".':mode==='branco'?'Pronto (só o fundo branco). Se faltar ou sobrar alguma parte, use "✎ Corrigir à mão" ou "Recorte com IA".':'Pronto.';
+    st.textContent= mode==='ia'?'Pronto. Confira o recorte nos dois fundos. Se faltar ou sobrar alguma parte, use "✎ Corrigir à mão".':mode==='branco'?'Pronto (só o fundo branco). Se faltar ou sobrar alguma parte, use "✎ Corrigir à mão" ou "✨ Recorte inteligente".':'Pronto.';
   }catch(e){
     console.error(e);
     if(mode==='ia'&&NI===my&&NI.raw){ niFinish(); st.textContent='Não consegui usar a IA ('+e.message+'). Ficou o recorte só do fundo branco; confira ou verifique a internet.'; return; }
