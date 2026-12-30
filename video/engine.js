@@ -111,6 +111,20 @@ export function buildTimeline(model,items,voices,music,opts={}){
     // trilha corrida (Natal): toca do começo ao fim do vídeo, sem cortes, e some no fim (fadeFim segundos)
     const at=model.trilha.atraso||0, ini=model.trilha.inicio||0;
     mus={pieces:[{from:ini,to:Math.min(ini+T-at+0.5,model.trilha.fimArquivo||1e9),at,ending:true}],extra:0,stopAt:T};
+  } else if(music&&tm.falaJunta&&!model.trilha.ateAssina){
+    // falas juntas (todos os modelos): a sobra da música não vira pausa entre as ofertas.
+    // a música começa (ou, no Detona, continua depois da intro) algumas batidas mais adiante; o que faltar, menos de uma batida, fica no fim da assinatura
+    const at=model.trilha.todoVideo?(model.trilha.atraso||0):mStart, ini0=model.trilha.todoVideo?(model.trilha.inicio||0):songStart;
+    const beat=60/model.trilha.bpm, plan=k=>planMusic(model.trilha,ini0+k*beat,T-tm.fimFolga-at,at);
+    const m=model.trilha, len=T-tm.fimFolga-at, ini=m.para-len;
+    if(len<m.para-m.finalCompasso+4*beat){
+      // vídeo curto: toca direto o trecho final da música, para ela terminar junto com o vídeo
+      mus={pieces:[{from:ini,to:m.fimArquivo,at,ending:true}],extra:0,stopAt:at+len};
+    } else {
+      const k=Math.floor(plan(0).extra/beat+0.02);
+      mus=plan(k);
+      if(mus.extra>0.001){ T=parts[parts.length-1].end=snap(T+mus.extra); mus=plan(k); }
+    }
   } else if(music&&model.trilha.todoVideo){
     // intro e assinatura sem trilha própria (Baratão): a trilha toca do começo ao fim do vídeo, por baixo de tudo
     const at=model.trilha.atraso||0;
@@ -125,19 +139,6 @@ export function buildTimeline(model,items,voices,music,opts={}){
     // trilha só por baixo das ofertas (Baratão): começa no fim da intro e para no corte da assinatura
     const fim=parts[parts.length-1].start, len=Math.max(0,fim-mStart);
     mus={pieces:[{from:songStart,to:Math.min(songStart+len,model.trilha.fimArquivo||1e9),at:mStart,ending:true}],extra:0,stopAt:fim};
-  } else if(music&&tm.falaJunta&&!introTemTrilha){
-    // falas juntas (Findi, Super Ofertas): a sobra da música não vira pausa entre as ofertas.
-    // a música começa alguns tempos (batidas) mais adiante; o que faltar, menos de uma batida, fica no fim da assinatura
-    const beat=60/model.trilha.bpm, plan=k=>planMusic(model.trilha,songStart+k*beat,T-tm.fimFolga-mStart,mStart);
-    const m=model.trilha, len=T-tm.fimFolga-mStart, ini=m.para-len;
-    if(len<m.para-m.finalCompasso+4*beat){
-      // vídeo curto: toca direto o trecho final da música, para ela terminar junto com o vídeo
-      mus={pieces:[{from:ini,to:m.fimArquivo,at:mStart,ending:true}],extra:0,stopAt:mStart+len};
-    } else {
-      const k=Math.floor(plan(0).extra/beat+0.02);
-      mus=plan(k);
-      if(mus.extra>0.001){ T=parts[parts.length-1].end=snap(T+mus.extra); mus=plan(k); }
-    }
   } else if(music){
     mus=planMusic(model.trilha,songStart,T-tm.fimFolga-mStart,mStart);
     if(mus.extra>0.001){

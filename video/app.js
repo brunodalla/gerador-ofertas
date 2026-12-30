@@ -1,6 +1,6 @@
 // Página "Vídeo de ofertas" (pasta /video/ do Gerador de Ofertas). Só o chat dos vídeos mexe aqui.
-import * as E from './engine.js?v=20261230a';
-import {parseLista,BANK,bankConnect,bankSearch,bankFile,usaDrive,gdLoadGis} from './banco.js?v=20261230a';
+import * as E from './engine.js?v=20261230b';
+import {parseLista,BANK,bankConnect,bankSearch,bankFile,usaDrive,gdLoadGis} from './banco.js?v=20261230b';
 
 const $=(q,el=document)=>el.querySelector(q);
 const el=(tag,attrs={},...kids)=>{ const e=document.createElement(tag); for(const [k,v] of Object.entries(attrs)){ if(k==='class') e.className=v; else if(k.startsWith('on')) e.addEventListener(k.slice(2),v); else if(k==='value') e.value=v; else if(v!==false&&v!=null) e.setAttribute(k,v===true?'':v); } for(const k of kids.flat()) if(k!=null) e.append(k.nodeType?k:document.createTextNode(k)); return e; };

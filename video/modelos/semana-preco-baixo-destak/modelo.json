@@ -55,9 +55,9 @@
   },
   "tempos": {
     "introVoz": 0.4,
-    "ofertaVoz": 0.4,
-    "ofertaMin": 2.8,
-    "ofertaFolga": 0.35,
+    "ofertaVoz": 0.08,
+    "ofertaMin": 2.4,
+    "ofertaFolga": 0.02, "falaJunta": true,
     "assinaVoz": 0.5,
     "fimFolga": 0.3
   },
